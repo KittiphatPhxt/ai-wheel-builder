@@ -191,10 +191,12 @@ const Wheels = () => {
       updates.platinum_tickets = Math.max(0, updates.platinum_tickets - 1);
     }
 
-    const profileUpdate: Record<string, unknown> = { ...updates };
-    if (tier === 'silver' && tickets.silver === 0) {
-      profileUpdate.last_silver_spin_at = new Date().toISOString();
-    }
+    const profileUpdate = {
+      ...updates,
+      ...(tier === 'silver' && tickets.silver === 0
+        ? { last_silver_spin_at: new Date().toISOString() }
+        : {}),
+    };
 
     await supabase.from('profiles').update(profileUpdate).eq('id', user.id);
 
