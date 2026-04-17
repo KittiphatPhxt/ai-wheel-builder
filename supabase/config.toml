@@ -1,1 +1,7 @@
 project_id = "knopxldftbrshnxrdwts"
+
+[functions.build-site]
+verify_jwt = false
+
+[functions.verify-slip]
+verify_jwt = false
