@@ -62,7 +62,10 @@ const AuthPage = () => {
           setLoading(false);
           return;
         }
-        const { error } = await supabase.auth.signInWithPassword(parsed.data);
+        const { error } = await supabase.auth.signInWithPassword({
+          email: parsed.data.email,
+          password: parsed.data.password,
+        });
         if (error) {
           toast.error(error.message);
         } else {
