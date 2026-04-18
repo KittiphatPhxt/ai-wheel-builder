@@ -32,7 +32,7 @@ const Index = () => {
         <div className="container text-center max-w-4xl">
           <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-1.5 text-xs font-medium mb-6 animate-fade-in">
             <Zap className="h-3.5 w-3.5 text-warning" />
-            {lang === 'th' ? 'ขับเคลื่อนโดย Lovable AI · Gemini Vision' : 'Powered by Lovable AI · Gemini Vision'}
+            {lang === 'th' ? 'ขับเคลื่อนโดย สุดยอดAIสุดอัจฉริยะ' : 'Powered by the Ultimate Intelligent AI'}
           </div>
           <h1 className="font-display font-extrabold text-5xl md:text-7xl tracking-tight animate-fade-up">
             <span className="text-gradient">{t('hero_title')}</span>
