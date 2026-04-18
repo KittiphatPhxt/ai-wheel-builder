@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      announcements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          message_en: string
+          message_th: string
+          updated_at: string
+          variant: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          message_en: string
+          message_th: string
+          updated_at?: string
+          variant?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          message_en?: string
+          message_th?: string
+          updated_at?: string
+          variant?: string
+        }
+        Relationships: []
+      }
       inventory: {
         Row: {
           created_at: string
@@ -91,6 +124,7 @@ export type Database = {
           id: string
           is_public: boolean
           mode: Database["public"]["Enums"]["builder_mode"]
+          published_at: string | null
           thumbnail_url: string | null
           title: string
           updated_at: string
@@ -103,6 +137,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           mode?: Database["public"]["Enums"]["builder_mode"]
+          published_at?: string | null
           thumbnail_url?: string | null
           title?: string
           updated_at?: string
@@ -115,9 +150,37 @@ export type Database = {
           id?: string
           is_public?: boolean
           mode?: Database["public"]["Enums"]["builder_mode"]
+          published_at?: string | null
           thumbnail_url?: string | null
           title?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      slip_hashes: {
+        Row: {
+          amount_thb: number | null
+          created_at: string
+          hash: string
+          id: string
+          topup_request_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_thb?: number | null
+          created_at?: string
+          hash: string
+          id?: string
+          topup_request_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_thb?: number | null
+          created_at?: string
+          hash?: string
+          id?: string
+          topup_request_id?: string | null
           user_id?: string
         }
         Relationships: []
@@ -127,6 +190,7 @@ export type Database = {
           admin_note: string | null
           ai_verification: Json | null
           amount_thb: number
+          auto_credited: boolean
           created_at: string
           gold_tickets_awarded: number
           id: string
@@ -135,6 +199,7 @@ export type Database = {
           points_awarded: number
           reviewed_at: string | null
           reviewed_by: string | null
+          slip_hash: string | null
           slip_url: string | null
           status: Database["public"]["Enums"]["topup_status"]
           updated_at: string
@@ -144,6 +209,7 @@ export type Database = {
           admin_note?: string | null
           ai_verification?: Json | null
           amount_thb: number
+          auto_credited?: boolean
           created_at?: string
           gold_tickets_awarded?: number
           id?: string
@@ -152,6 +218,7 @@ export type Database = {
           points_awarded?: number
           reviewed_at?: string | null
           reviewed_by?: string | null
+          slip_hash?: string | null
           slip_url?: string | null
           status?: Database["public"]["Enums"]["topup_status"]
           updated_at?: string
@@ -161,6 +228,7 @@ export type Database = {
           admin_note?: string | null
           ai_verification?: Json | null
           amount_thb?: number
+          auto_credited?: boolean
           created_at?: string
           gold_tickets_awarded?: number
           id?: string
@@ -169,6 +237,7 @@ export type Database = {
           points_awarded?: number
           reviewed_at?: string | null
           reviewed_by?: string | null
+          slip_hash?: string | null
           slip_url?: string | null
           status?: Database["public"]["Enums"]["topup_status"]
           updated_at?: string
@@ -194,6 +263,54 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      wheel_prizes: {
+        Row: {
+          color: string
+          created_at: string
+          gold_tickets_awarded: number
+          id: string
+          is_jackpot: boolean
+          label: string
+          platinum_tickets_awarded: number
+          points_awarded: number
+          silver_tickets_awarded: number
+          sort_order: number
+          updated_at: string
+          weight: number
+          wheel: Database["public"]["Enums"]["wheel_type"]
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          gold_tickets_awarded?: number
+          id?: string
+          is_jackpot?: boolean
+          label: string
+          platinum_tickets_awarded?: number
+          points_awarded?: number
+          silver_tickets_awarded?: number
+          sort_order?: number
+          updated_at?: string
+          weight?: number
+          wheel: Database["public"]["Enums"]["wheel_type"]
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          gold_tickets_awarded?: number
+          id?: string
+          is_jackpot?: boolean
+          label?: string
+          platinum_tickets_awarded?: number
+          points_awarded?: number
+          silver_tickets_awarded?: number
+          sort_order?: number
+          updated_at?: string
+          weight?: number
+          wheel?: Database["public"]["Enums"]["wheel_type"]
         }
         Relationships: []
       }
