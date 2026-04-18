@@ -1,79 +1,74 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLang } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
-import { Disc3, Loader2, Trophy, Coins, Ticket } from 'lucide-react';
+import { Disc3, Loader2, Trophy, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import confetti from 'canvas-confetti';
 
 type WheelTier = 'silver' | 'gold' | 'platinum';
 
 interface Prize {
+  id: string;
+  wheel: WheelTier;
   label: string;
-  points?: number;
-  silver?: number;
-  gold?: number;
-  platinum?: number;
   weight: number;
+  points_awarded: number;
+  silver_tickets_awarded: number;
+  gold_tickets_awarded: number;
+  platinum_tickets_awarded: number;
+  is_jackpot: boolean;
   color: string;
+  sort_order: number;
 }
 
-const PRIZES: Record<WheelTier, Prize[]> = {
-  silver: [
-    { label: '+10 pts', points: 10, weight: 30, color: '#94a3b8' },
-    { label: '+25 pts', points: 25, weight: 25, color: '#cbd5e1' },
-    { label: '+50 pts', points: 50, weight: 18, color: '#a3e635' },
-    { label: '+100 pts', points: 100, weight: 12, color: '#22d3ee' },
-    { label: '+200 pts', points: 200, weight: 8, color: '#a855f7' },
-    { label: '+1 Silver Ticket', silver: 1, weight: 5, color: '#e2e8f0' },
-    { label: '+1 Gold Ticket', gold: 1, weight: 2, color: '#f59e0b' },
-  ],
-  gold: [
-    { label: '+100 pts', points: 100, weight: 25, color: '#a855f7' },
-    { label: '+250 pts', points: 250, weight: 25, color: '#22d3ee' },
-    { label: '+500 pts', points: 500, weight: 20, color: '#fbbf24' },
-    { label: '+1,000 pts', points: 1000, weight: 15, color: '#f59e0b' },
-    { label: '+2 Gold Tickets', gold: 2, weight: 10, color: '#fcd34d' },
-    { label: '+1 Platinum Ticket', platinum: 1, weight: 5, color: '#c084fc' },
-  ],
-  platinum: [
-    { label: '+500 pts', points: 500, weight: 25, color: '#a855f7' },
-    { label: '+1,500 pts', points: 1500, weight: 25, color: '#22d3ee' },
-    { label: '+3,000 pts', points: 3000, weight: 20, color: '#ec4899' },
-    { label: '+5,000 pts JACKPOT', points: 5000, weight: 12, color: '#fbbf24' },
-    { label: '+10,000 pts MEGA', points: 10000, weight: 5, color: '#fb923c' },
-    { label: '+3 Gold Tickets', gold: 3, weight: 8, color: '#fcd34d' },
-    { label: '+2 Platinum Tickets', platinum: 2, weight: 5, color: '#c084fc' },
-  ],
-};
-
 function pickPrize(prizes: Prize[]): { prize: Prize; index: number } {
-  const total = prizes.reduce((s, p) => s + p.weight, 0);
+  const usable = prizes.filter((p) => p.weight > 0);
+  const total = usable.reduce((s, p) => s + p.weight, 0);
+  if (total === 0) return { prize: prizes[0], index: 0 };
   let r = Math.random() * total;
-  for (let i = 0; i < prizes.length; i++) {
-    r -= prizes[i].weight;
-    if (r <= 0) return { prize: prizes[i], index: i };
+  for (let i = 0; i < usable.length; i++) {
+    r -= usable[i].weight;
+    if (r <= 0) {
+      const idxInOriginal = prizes.findIndex((p) => p.id === usable[i].id);
+      return { prize: usable[i], index: idxInOriginal === -1 ? i : idxInOriginal };
+    }
   }
-  return { prize: prizes[0], index: 0 };
+  return { prize: usable[0], index: 0 };
+}
+
+function fireConfetti(big: boolean) {
+  const burst = (origin: { x: number; y: number }) =>
+    confetti({
+      particleCount: big ? 160 : 90,
+      spread: big ? 100 : 75,
+      startVelocity: big ? 60 : 45,
+      origin,
+      colors: ['#a855f7', '#22d3ee', '#f59e0b', '#ec4899', '#10b981'],
+    });
+  burst({ x: 0.3, y: 0.4 });
+  setTimeout(() => burst({ x: 0.7, y: 0.4 }), 180);
+  if (big) {
+    setTimeout(() => burst({ x: 0.5, y: 0.3 }), 360);
+    setTimeout(() => burst({ x: 0.5, y: 0.6 }), 540);
+  }
 }
 
 function Wheel({ tier, prizes, rotation, spinning }: { tier: WheelTier; prizes: Prize[]; rotation: number; spinning: boolean }) {
-  const seg = 360 / prizes.length;
+  const seg = prizes.length > 0 ? 360 / prizes.length : 360;
   const tierGradient = tier === 'silver' ? 'from-slate-300 to-slate-500'
     : tier === 'gold' ? 'from-amber-400 to-orange-500'
     : 'from-cyan-400 via-fuchsia-400 to-rose-400';
 
   return (
     <div className="relative aspect-square w-full max-w-[280px] mx-auto">
-      {/* outer glow ring */}
       <div className={cn('absolute inset-0 rounded-full bg-gradient-to-br opacity-50 blur-2xl', tierGradient)} />
-      {/* pointer */}
       <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-20">
         <div className="w-0 h-0 border-l-[14px] border-r-[14px] border-t-[24px] border-l-transparent border-r-transparent border-t-foreground drop-shadow-lg" />
       </div>
-      {/* wheel */}
       <div
         className="relative w-full h-full rounded-full border-4 border-white/20 overflow-hidden shadow-2xl"
         style={{
@@ -97,25 +92,24 @@ function Wheel({ tier, prizes, rotation, spinning }: { tier: WheelTier; prizes: 
             const lx = 60 * Math.cos(labelRad);
             const ly = 60 * Math.sin(labelRad);
             return (
-              <g key={i}>
+              <g key={p.id}>
                 <path d={`M0,0 L${x1},${y1} A100,100 0 ${large} 1 ${x2},${y2} Z`} fill={p.color} stroke="rgba(0,0,0,0.2)" strokeWidth="0.5" />
                 <text
                   x={lx}
                   y={ly}
                   fill="#0c0a1a"
-                  fontSize="7"
+                  fontSize="6.5"
                   fontWeight="700"
                   textAnchor="middle"
                   dominantBaseline="middle"
                   transform={`rotate(${labelAngle} ${lx} ${ly})`}
                 >
-                  {p.label.length > 12 ? p.label.slice(0, 12) : p.label}
+                  {p.label.length > 14 ? p.label.slice(0, 14) : p.label}
                 </text>
               </g>
             );
           })}
         </svg>
-        {/* center hub */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="h-12 w-12 rounded-full bg-background border-4 border-white/30 flex items-center justify-center">
             <Disc3 className="h-5 w-5 text-foreground" />
@@ -129,8 +123,28 @@ function Wheel({ tier, prizes, rotation, spinning }: { tier: WheelTier; prizes: 
 const Wheels = () => {
   const { t, lang } = useLang();
   const { profile, refreshProfile, user } = useAuth();
+  const [prizes, setPrizes] = useState<Record<WheelTier, Prize[]>>({ silver: [], gold: [], platinum: [] });
+  const [loadingPrizes, setLoadingPrizes] = useState(true);
   const [spinning, setSpinning] = useState<WheelTier | null>(null);
   const [rotations, setRotations] = useState<Record<WheelTier, number>>({ silver: 0, gold: 0, platinum: 0 });
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const { data } = await supabase.from('wheel_prizes').select('*').order('sort_order', { ascending: true });
+      if (!alive || !data) return;
+      const grouped: Record<WheelTier, Prize[]> = { silver: [], gold: [], platinum: [] };
+      (data as Prize[]).forEach((p) => grouped[p.wheel].push(p));
+      setPrizes(grouped);
+      setLoadingPrizes(false);
+    };
+    load();
+    const ch = supabase
+      .channel('wheel-prizes-watch')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wheel_prizes' }, load)
+      .subscribe();
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, []);
 
   const canSpinSilverDaily = (() => {
     if (!profile?.last_silver_spin_at) return true;
@@ -148,8 +162,8 @@ const Wheels = () => {
   const spin = async (tier: WheelTier) => {
     if (!user || !profile) return;
     if (spinning) return;
+    if (prizes[tier].length === 0) return;
 
-    // Eligibility
     if (tier === 'silver' && tickets.silver === 0 && !canSpinSilverDaily) {
       toast.error(t('wheel_silver_cooldown'));
       return;
@@ -160,31 +174,24 @@ const Wheels = () => {
     }
 
     setSpinning(tier);
-    const prizes = PRIZES[tier];
-    const { prize, index } = pickPrize(prizes);
-
-    // Animate to land on chosen prize: pointer at top (0deg)
-    const seg = 360 / prizes.length;
-    const targetAngle = 360 - (index * seg + seg / 2); // align center of slice with top
+    const { prize, index } = pickPrize(prizes[tier]);
+    const seg = 360 / prizes[tier].length;
+    const targetAngle = 360 - (index * seg + seg / 2);
     const fullSpins = 5;
     const finalRot = rotations[tier] + fullSpins * 360 + targetAngle - (rotations[tier] % 360);
-
     setRotations((r) => ({ ...r, [tier]: finalRot }));
 
     await new Promise((r) => setTimeout(r, 4600));
 
-    // Award prize
     const updates: Record<string, number> = {
-      points: profile.points + (prize.points ?? 0),
-      silver_tickets: profile.silver_tickets + (prize.silver ?? 0),
-      gold_tickets: profile.gold_tickets + (prize.gold ?? 0),
-      platinum_tickets: profile.platinum_tickets + (prize.platinum ?? 0),
+      points: profile.points + prize.points_awarded,
+      silver_tickets: profile.silver_tickets + prize.silver_tickets_awarded,
+      gold_tickets: profile.gold_tickets + prize.gold_tickets_awarded,
+      platinum_tickets: profile.platinum_tickets + prize.platinum_tickets_awarded,
     };
 
-    // Consume ticket / set silver cooldown
     if (tier === 'silver') {
       if (tickets.silver > 0) updates.silver_tickets = Math.max(0, updates.silver_tickets - 1);
-      // also stamp daily cooldown if used the free daily
     } else if (tier === 'gold') {
       updates.gold_tickets = Math.max(0, updates.gold_tickets - 1);
     } else {
@@ -193,9 +200,7 @@ const Wheels = () => {
 
     const profileUpdate = {
       ...updates,
-      ...(tier === 'silver' && tickets.silver === 0
-        ? { last_silver_spin_at: new Date().toISOString() }
-        : {}),
+      ...(tier === 'silver' && tickets.silver === 0 ? { last_silver_spin_at: new Date().toISOString() } : {}),
     };
 
     await supabase.from('profiles').update(profileUpdate).eq('id', user.id);
@@ -204,14 +209,13 @@ const Wheels = () => {
       user_id: user.id,
       wheel: tier,
       prize_label: prize.label,
-      points_awarded: prize.points ?? 0,
-      silver_tickets_awarded: prize.silver ?? 0,
-      gold_tickets_awarded: prize.gold ?? 0,
-      platinum_tickets_awarded: prize.platinum ?? 0,
+      points_awarded: prize.points_awarded,
+      silver_tickets_awarded: prize.silver_tickets_awarded,
+      gold_tickets_awarded: prize.gold_tickets_awarded,
+      platinum_tickets_awarded: prize.platinum_tickets_awarded,
     });
 
-    // Add to inventory if non-points reward
-    if (prize.silver || prize.gold || prize.platinum) {
+    if (prize.silver_tickets_awarded || prize.gold_tickets_awarded || prize.platinum_tickets_awarded) {
       await supabase.from('inventory').insert({
         user_id: user.id,
         item_type: 'reward',
@@ -220,8 +224,8 @@ const Wheels = () => {
       });
     }
 
-    // Public winners feed (only for noteworthy wins)
-    if ((prize.points ?? 0) >= 100 || prize.gold || prize.platinum) {
+    const noteworthy = prize.is_jackpot || prize.points_awarded >= 100 || prize.gold_tickets_awarded > 0 || prize.platinum_tickets_awarded > 0;
+    if (noteworthy) {
       await supabase.from('winners_feed').insert({
         display_name: profile.display_name ?? 'Player',
         wheel: tier,
@@ -229,8 +233,14 @@ const Wheels = () => {
       });
     }
 
+    const bigWin = prize.is_jackpot || tier === 'platinum' || prize.points_awarded >= 500;
+    if (bigWin) fireConfetti(true);
+    else if (prize.points_awarded >= 50 || prize.silver_tickets_awarded || prize.gold_tickets_awarded) fireConfetti(false);
+
     await refreshProfile();
-    toast.success(`${t('wheel_won')} ${prize.label}`, { duration: 4000 });
+    toast.success(`${prize.is_jackpot ? '🎰 ' : ''}${t('wheel_won')} ${prize.label}`, {
+      duration: prize.is_jackpot ? 6000 : 4000,
+    });
     setSpinning(null);
   };
 
@@ -260,7 +270,13 @@ const Wheels = () => {
                 <p className="text-xs text-muted-foreground">{c.sub}</p>
               </div>
 
-              <Wheel tier={c.tier} prizes={PRIZES[c.tier]} rotation={rotations[c.tier]} spinning={spinning === c.tier} />
+              {loadingPrizes ? (
+                <div className="aspect-square max-w-[280px] mx-auto flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <Wheel tier={c.tier} prizes={prizes[c.tier]} rotation={rotations[c.tier]} spinning={spinning === c.tier} />
+              )}
 
               <div className="mt-6 flex items-center justify-between text-sm">
                 <div className="flex items-center gap-1.5">
@@ -276,7 +292,7 @@ const Wheels = () => {
 
               <Button
                 onClick={() => spin(c.tier)}
-                disabled={spinning !== null}
+                disabled={spinning !== null || loadingPrizes}
                 className={cn('w-full mt-4 h-12 font-bold text-base border-0 text-background bg-gradient-to-r', c.gradient)}
               >
                 {spinning === c.tier ? (

@@ -18,6 +18,7 @@ import Guide from "./pages/Guide.tsx";
 import Terms from "./pages/Terms.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import About from "./pages/About.tsx";
+import ViewSite from "./pages/ViewSite.tsx";
 
 const queryClient = new QueryClient();
 
@@ -27,7 +28,7 @@ const App = () => (
       <AuthProvider>
         <TooltipProvider>
           <Toaster />
-          <Sonner position="top-center" theme="dark" />
+          <Sonner position="top-center" theme="dark" richColors closeButton />
           <BrowserRouter>
             <Routes>
               <Route path="/" element={<Index />} />
@@ -35,8 +36,10 @@ const App = () => (
               <Route path="/builder" element={<ProtectedRoute><Builder /></ProtectedRoute>} />
               <Route path="/wheels" element={<ProtectedRoute><Wheels /></ProtectedRoute>} />
               <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
+              <Route path="/projects" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
               <Route path="/topup" element={<ProtectedRoute><Topup /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute adminOnly><Admin /></ProtectedRoute>} />
+              <Route path="/view/:id" element={<ViewSite />} />
               <Route path="/guide" element={<Guide />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />

@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
+import { Loader2, Sparkles } from 'lucide-react';
+
+interface PublicSite {
+  id: string;
+  title: string;
+  html: string;
+  is_public: boolean;
+}
+
+const ViewSite = () => {
+  const { id } = useParams<{ id: string }>();
+  const [site, setSite] = useState<PublicSite | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase
+        .from('sites')
+        .select('id, title, html, is_public')
+        .eq('id', id)
+        .maybeSingle();
+      if (!alive) return;
+      if (error || !data) {
+        setError('not_found');
+      } else if (!data.is_public) {
+        setError('private');
+      } else {
+        setSite(data as PublicSite);
+        document.title = `${data.title} · AI Web-Builder`;
+      }
+      setLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (error || !site) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-8 text-center">
+        <Sparkles className="h-10 w-10 text-primary mb-4" />
+        <h1 className="font-display text-2xl font-bold">
+          {error === 'private' ? 'This site is private' : 'Site not found'}
+        </h1>
+        <p className="text-muted-foreground mt-2 text-sm">
+          {error === 'private'
+            ? 'The owner has not made this site public.'
+            : 'The link may be expired or the site was deleted.'}
+        </p>
+        <a href="/" className="mt-6 text-sm text-primary-glow underline">← Back to home</a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 bg-white">
+      <iframe
+        title={site.title}
+        srcDoc={site.html}
+        className="w-full h-full border-0"
+        sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+      />
+    </div>
+  );
+};
+
+export default ViewSite;
