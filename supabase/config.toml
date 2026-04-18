@@ -4,4 +4,4 @@ project_id = "knopxldftbrshnxrdwts"
 verify_jwt = false
 
 [functions.verify-slip]
-verify_jwt = false
+verify_jwt = true
