@@ -76,14 +76,15 @@ export function Header() {
 
             {user && profile ? (
               <>
-                <div className="hidden md:flex items-center gap-3 glass rounded-full px-3 py-1.5">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold">
-                    <Coins className="h-4 w-4 text-warning" />
+                {/* Persistent HUD: always visible (mobile = compact icons, desktop = labels) */}
+                <div className="flex items-center gap-2 glass rounded-full px-2.5 py-1.5 sm:px-3" title={`${profile.points} pts · S${profile.silver_tickets} G${profile.gold_tickets} P${profile.platinum_tickets}`}>
+                  <div className="flex items-center gap-1 text-sm font-semibold">
+                    <Coins className="h-4 w-4 text-warning shrink-0" />
                     <span>{profile.points}</span>
                   </div>
                   <div className="h-4 w-px bg-border" />
-                  <div className="flex items-center gap-1 text-sm" title="Silver / Gold / Platinum">
-                    <Ticket className="h-4 w-4 text-silver" />
+                  <div className="flex items-center gap-0.5 text-xs sm:text-sm font-medium">
+                    <Ticket className="h-3.5 w-3.5 text-silver shrink-0" />
                     <span className="text-silver">{profile.silver_tickets}</span>
                     <span className="text-gold ml-1">{profile.gold_tickets}</span>
                     <span className="text-platinum ml-1">{profile.platinum_tickets}</span>

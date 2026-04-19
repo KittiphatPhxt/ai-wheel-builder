@@ -61,6 +61,63 @@ interface Announcement {
   created_at: string;
 }
 
+function AdjustControls({
+  profile,
+  onAdjustPoints,
+  onAdjustTickets,
+  lang,
+}: {
+  profile: ProfileRow;
+  onAdjustPoints: (p: ProfileRow, delta: number) => void;
+  onAdjustTickets: (p: ProfileRow, k: 'silver' | 'gold' | 'platinum', delta: number) => void;
+  lang: string;
+}) {
+  const [pts, setPts] = useState('');
+  const [tk, setTk] = useState('');
+  const [kind, setKind] = useState<'silver' | 'gold' | 'platinum'>('silver');
+  return (
+    <div className="flex flex-wrap justify-end gap-1.5 items-center">
+      <Input
+        type="number"
+        placeholder="±pts"
+        value={pts}
+        onChange={(e) => setPts(e.target.value)}
+        className="h-8 w-20 text-sm"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => { const n = Number(pts); if (n) { onAdjustPoints(profile, n); setPts(''); } }}
+      >
+        {lang === 'th' ? 'ใช้' : 'Apply'}
+      </Button>
+      <select
+        value={kind}
+        onChange={(e) => setKind(e.target.value as 'silver' | 'gold' | 'platinum')}
+        className="glass rounded-md px-2 h-8 text-xs bg-input"
+      >
+        <option value="silver">S</option>
+        <option value="gold">G</option>
+        <option value="platinum">P</option>
+      </select>
+      <Input
+        type="number"
+        placeholder="±"
+        value={tk}
+        onChange={(e) => setTk(e.target.value)}
+        className="h-8 w-16 text-sm"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => { const n = Number(tk); if (n) { onAdjustTickets(profile, kind, n); setTk(''); } }}
+      >
+        {lang === 'th' ? 'ใช้' : 'Apply'}
+      </Button>
+    </div>
+  );
+}
+
 const Admin = () => {
   const { t, lang } = useLang();
   const { user } = useAuth();
