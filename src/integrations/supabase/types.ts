@@ -123,6 +123,7 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          files: Json | null
           html: string
           id: string
           is_public: boolean
@@ -136,6 +137,7 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
+          files?: Json | null
           html: string
           id?: string
           is_public?: boolean
@@ -149,6 +151,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
+          files?: Json | null
           html?: string
           id?: string
           is_public?: boolean
