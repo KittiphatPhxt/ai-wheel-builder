@@ -131,16 +131,29 @@ const Admin = () => {
   };
 
   const adjustPoints = async (p: ProfileRow, delta: number) => {
+    if (!Number.isFinite(delta) || delta === 0) return;
     await supabase.from('profiles').update({ points: Math.max(0, p.points + delta) }).eq('id', p.id);
     toast.success(`${p.display_name ?? p.email}: ${delta > 0 ? '+' : ''}${delta} pts`);
     load();
   };
   const adjustTickets = async (p: ProfileRow, kind: 'silver' | 'gold' | 'platinum', delta: number) => {
-    const col = `${kind}_tickets`;
-    const next = Math.max(0, (p[col as keyof ProfileRow] as number) + delta);
-    await supabase.from('profiles').update({ [col]: next }).eq('id', p.id);
+    if (!Number.isFinite(delta) || delta === 0) return;
+    const current = (p[`${kind}_tickets` as keyof ProfileRow] as number) ?? 0;
+    const next = Math.max(0, current + delta);
+    const patch =
+      kind === 'silver' ? { silver_tickets: next }
+      : kind === 'gold' ? { gold_tickets: next }
+      : { platinum_tickets: next };
+    await supabase.from('profiles').update(patch).eq('id', p.id);
     toast.success(`${p.display_name ?? p.email}: ${delta > 0 ? '+' : ''}${delta} ${kind}`);
     load();
+  };
+
+  const resetLiveFeed = async () => {
+    if (!confirm(lang === 'th' ? 'ล้างประวัติผู้ชนะทั้งหมด?' : 'Clear ALL winner history?')) return;
+    const { error } = await supabase.from('winners_feed').delete().not('id', 'is', null);
+    if (error) toast.error(error.message);
+    else toast.success(lang === 'th' ? '🔄 ล้างฟีดแล้ว' : '🔄 Live feed cleared');
   };
 
   const updatePrizeWeight = async (id: string, weight: number) => {
