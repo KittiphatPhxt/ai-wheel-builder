@@ -137,7 +137,16 @@ const Builder = () => {
       }
 
       // Strip code fences if present
-      const cleaned = collected.replace(/^```html\n?/i, '').replace(/```\s*$/i, '').trim();
+      let cleaned = collected.replace(/^```html\n?/i, '').replace(/```\s*$/i, '').trim();
+      // Auto-wrap if AI returned a fragment without <html>
+      if (cleaned && !/<html[\s>]/i.test(cleaned)) {
+        cleaned = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="https://cdn.tailwindcss.com"></script></head><body>${cleaned}</body></html>`;
+      }
+      // Final safety: empty/invalid response → fallback minimal SaaS template
+      if (!cleaned || cleaned.length < 80) {
+        cleaned = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><script src="https://cdn.tailwindcss.com"></script></head><body class="bg-slate-950 text-white p-10 text-center font-sans"><h1 class="text-4xl font-bold">${(prompt || 'Your SaaS').slice(0,60)}</h1><p class="mt-4 text-slate-400">AI returned an empty response — using fallback template. Please try again.</p></body></html>`;
+        toast.error(lang === 'th' ? 'AI ตอบกลับว่าง — ใช้เทมเพลตสำรอง' : 'Empty AI response — using fallback template');
+      }
       setHtml(cleaned);
 
       // Deduct points
