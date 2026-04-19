@@ -37,8 +37,8 @@ export function Header() {
               <Sparkles className="h-5 w-5 text-primary-foreground" />
             </div>
             <div className="hidden sm:block">
-              <div className="font-display font-bold text-base leading-tight text-gradient">AI Web-Builder</div>
-              <div className="text-[10px] text-muted-foreground tracking-wider uppercase">Gamified</div>
+              <div className="font-display font-bold text-base leading-tight text-gradient">AI-Builder</div>
+              {/* <div className="text-[10px] text-muted-foreground tracking-wider uppercase">smart AI</div> */}
             </div>
           </Link>
 

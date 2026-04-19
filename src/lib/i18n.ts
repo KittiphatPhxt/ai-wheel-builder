@@ -294,7 +294,7 @@ export const translations = {
   footer_privacy: { th: 'นโยบายความเป็นส่วนตัว', en: 'Privacy Policy' },
   footer_contact: { th: 'ติดต่อเรา', en: 'Contact us' },
   footer_about: { th: 'เกี่ยวกับเรา', en: 'About' },
-  footer_copy: { th: '© 2025 AI Web-Builder. สงวนลิขสิทธิ์.', en: '© 2025 AI Web-Builder. All rights reserved.' },
+  footer_copy: { th: '© 2025 AI-Builder. สงวนลิขสิทธิ์.', en: '© 2025 AI-Builder. All rights reserved.' },
 
   // Generic
   loading: { th: 'กำลังโหลด...', en: 'Loading...' },

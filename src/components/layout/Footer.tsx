@@ -13,14 +13,14 @@ export function Footer() {
             <div className="h-8 w-8 rounded-lg bg-gradient-hero flex items-center justify-center">
               <Sparkles className="h-4 w-4 text-primary-foreground" />
             </div>
-            <span className="font-display font-bold text-gradient">AI Web-Builder</span>
+            <span className="font-display font-bold text-gradient">AI-Builder</span>
           </div>
           <p className="text-sm text-muted-foreground max-w-md">
             {t('tagline')}
           </p>
           <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
             <Shield className="h-3.5 w-3.5" />
-            <span>Secured by Lovable Cloud · End-to-end encrypted</span>
+            <span>Secured by Cloud · End-to-end encrypted</span>
           </div>
         </div>
 
@@ -39,7 +39,7 @@ export function Footer() {
             <li><Link to="/guide" className="hover:text-foreground">{t('nav_guide')}</Link></li>
             <li className="flex items-center gap-2">
               <Mail className="h-3.5 w-3.5" />
-              <a href="mailto:support@aiwebbuilder.app" className="hover:text-foreground">support@aiwebbuilder.app</a>
+              <a href="mailto:kittiphat.pnk@gmail.com" className="hover:text-foreground">kittiphat.pnk@gmail.com</a>
             </li>
           </ul>
         </div>

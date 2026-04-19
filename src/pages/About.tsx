@@ -14,7 +14,7 @@ const About = () => {
             <Sparkles className="h-8 w-8 text-primary-foreground" />
           </div>
           <h1 className="font-display text-3xl font-bold text-gradient">
-            {isTh ? 'เกี่ยวกับ AI Web-Builder' : 'About AI Web-Builder'}
+            {isTh ? 'เกี่ยวกับ AI-Builder' : 'About AI-Builder'}
           </h1>
           <p className="text-muted-foreground mt-2 max-w-xl mx-auto">
             {isTh
@@ -27,8 +27,8 @@ const About = () => {
           <div className="glass rounded-2xl p-6 hover-lift">
             <Mail className="h-7 w-7 text-secondary mb-3" />
             <h3 className="font-semibold mb-1">{isTh ? 'อีเมล' : 'Email'}</h3>
-            <a href="mailto:support@aiwebbuilder.app" className="text-sm text-muted-foreground hover:text-foreground">
-              support@aiwebbuilder.app
+            <a href="mailto:kittiphat.pnk@gmail.com" className="text-sm text-muted-foreground hover:text-foreground">
+              kittiphat.pnk@gmail.com
             </a>
           </div>
           <div className="glass rounded-2xl p-6 hover-lift">
