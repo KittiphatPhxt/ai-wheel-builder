@@ -313,13 +313,7 @@ const Admin = () => {
                       <td className="px-4 py-3 font-semibold flex items-center gap-1"><Coins className="h-3.5 w-3.5 text-warning" />{p.points}</td>
                       <td className="px-4 py-3 text-xs">{p.silver_tickets} / {p.gold_tickets} / {p.platinum_tickets}</td>
                       <td className="px-4 py-3">
-                        <div className="flex flex-wrap justify-end gap-1">
-                          <Button size="sm" variant="outline" onClick={() => adjustPoints(p, 100)}>+100p</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustPoints(p, -100)}>-100p</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustTickets(p, 'silver', 1)} className="text-silver">+S</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustTickets(p, 'gold', 1)} className="text-gold">+G</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustTickets(p, 'platinum', 1)} className="text-platinum">+P</Button>
-                        </div>
+                        <AdjustControls profile={p} onAdjustPoints={adjustPoints} onAdjustTickets={adjustTickets} lang={lang} />
                       </td>
                     </tr>
                   ))}
@@ -424,6 +418,11 @@ const Admin = () => {
 
           {/* ANNOUNCEMENTS */}
           <TabsContent value="announce" className="mt-4 space-y-4">
+            <div className="flex justify-end">
+              <Button variant="destructive" size="sm" onClick={resetLiveFeed}>
+                <X className="h-4 w-4 mr-1.5" /> {lang === 'th' ? 'ล้าง Live Feed ผู้ชนะ' : 'Reset Live Feed'}
+              </Button>
+            </div>
             <div className="glass-strong rounded-2xl p-5 space-y-3">
               <h3 className="font-display font-semibold flex items-center gap-2"><Megaphone className="h-5 w-5" /> {lang === 'th' ? 'โพสต์ประกาศใหม่' : 'Post new announcement'}</h3>
               <div className="grid sm:grid-cols-2 gap-3">
