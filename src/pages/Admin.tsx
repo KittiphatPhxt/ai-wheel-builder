@@ -61,6 +61,63 @@ interface Announcement {
   created_at: string;
 }
 
+function AdjustControls({
+  profile,
+  onAdjustPoints,
+  onAdjustTickets,
+  lang,
+}: {
+  profile: ProfileRow;
+  onAdjustPoints: (p: ProfileRow, delta: number) => void;
+  onAdjustTickets: (p: ProfileRow, k: 'silver' | 'gold' | 'platinum', delta: number) => void;
+  lang: string;
+}) {
+  const [pts, setPts] = useState('');
+  const [tk, setTk] = useState('');
+  const [kind, setKind] = useState<'silver' | 'gold' | 'platinum'>('silver');
+  return (
+    <div className="flex flex-wrap justify-end gap-1.5 items-center">
+      <Input
+        type="number"
+        placeholder="±pts"
+        value={pts}
+        onChange={(e) => setPts(e.target.value)}
+        className="h-8 w-20 text-sm"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => { const n = Number(pts); if (n) { onAdjustPoints(profile, n); setPts(''); } }}
+      >
+        {lang === 'th' ? 'ใช้' : 'Apply'}
+      </Button>
+      <select
+        value={kind}
+        onChange={(e) => setKind(e.target.value as 'silver' | 'gold' | 'platinum')}
+        className="glass rounded-md px-2 h-8 text-xs bg-input"
+      >
+        <option value="silver">S</option>
+        <option value="gold">G</option>
+        <option value="platinum">P</option>
+      </select>
+      <Input
+        type="number"
+        placeholder="±"
+        value={tk}
+        onChange={(e) => setTk(e.target.value)}
+        className="h-8 w-16 text-sm"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => { const n = Number(tk); if (n) { onAdjustTickets(profile, kind, n); setTk(''); } }}
+      >
+        {lang === 'th' ? 'ใช้' : 'Apply'}
+      </Button>
+    </div>
+  );
+}
+
 const Admin = () => {
   const { t, lang } = useLang();
   const { user } = useAuth();
@@ -131,16 +188,29 @@ const Admin = () => {
   };
 
   const adjustPoints = async (p: ProfileRow, delta: number) => {
+    if (!Number.isFinite(delta) || delta === 0) return;
     await supabase.from('profiles').update({ points: Math.max(0, p.points + delta) }).eq('id', p.id);
     toast.success(`${p.display_name ?? p.email}: ${delta > 0 ? '+' : ''}${delta} pts`);
     load();
   };
   const adjustTickets = async (p: ProfileRow, kind: 'silver' | 'gold' | 'platinum', delta: number) => {
-    const col = `${kind}_tickets`;
-    const next = Math.max(0, (p[col as keyof ProfileRow] as number) + delta);
-    await supabase.from('profiles').update({ [col]: next }).eq('id', p.id);
+    if (!Number.isFinite(delta) || delta === 0) return;
+    const current = (p[`${kind}_tickets` as keyof ProfileRow] as number) ?? 0;
+    const next = Math.max(0, current + delta);
+    const patch =
+      kind === 'silver' ? { silver_tickets: next }
+      : kind === 'gold' ? { gold_tickets: next }
+      : { platinum_tickets: next };
+    await supabase.from('profiles').update(patch).eq('id', p.id);
     toast.success(`${p.display_name ?? p.email}: ${delta > 0 ? '+' : ''}${delta} ${kind}`);
     load();
+  };
+
+  const resetLiveFeed = async () => {
+    if (!confirm(lang === 'th' ? 'ล้างประวัติผู้ชนะทั้งหมด?' : 'Clear ALL winner history?')) return;
+    const { error } = await supabase.from('winners_feed').delete().not('id', 'is', null);
+    if (error) toast.error(error.message);
+    else toast.success(lang === 'th' ? '🔄 ล้างฟีดแล้ว' : '🔄 Live feed cleared');
   };
 
   const updatePrizeWeight = async (id: string, weight: number) => {
@@ -300,13 +370,7 @@ const Admin = () => {
                       <td className="px-4 py-3 font-semibold flex items-center gap-1"><Coins className="h-3.5 w-3.5 text-warning" />{p.points}</td>
                       <td className="px-4 py-3 text-xs">{p.silver_tickets} / {p.gold_tickets} / {p.platinum_tickets}</td>
                       <td className="px-4 py-3">
-                        <div className="flex flex-wrap justify-end gap-1">
-                          <Button size="sm" variant="outline" onClick={() => adjustPoints(p, 100)}>+100p</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustPoints(p, -100)}>-100p</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustTickets(p, 'silver', 1)} className="text-silver">+S</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustTickets(p, 'gold', 1)} className="text-gold">+G</Button>
-                          <Button size="sm" variant="outline" onClick={() => adjustTickets(p, 'platinum', 1)} className="text-platinum">+P</Button>
-                        </div>
+                        <AdjustControls profile={p} onAdjustPoints={adjustPoints} onAdjustTickets={adjustTickets} lang={lang} />
                       </td>
                     </tr>
                   ))}
@@ -411,6 +475,11 @@ const Admin = () => {
 
           {/* ANNOUNCEMENTS */}
           <TabsContent value="announce" className="mt-4 space-y-4">
+            <div className="flex justify-end">
+              <Button variant="destructive" size="sm" onClick={resetLiveFeed}>
+                <X className="h-4 w-4 mr-1.5" /> {lang === 'th' ? 'ล้าง Live Feed ผู้ชนะ' : 'Reset Live Feed'}
+              </Button>
+            </div>
             <div className="glass-strong rounded-2xl p-5 space-y-3">
               <h3 className="font-display font-semibold flex items-center gap-2"><Megaphone className="h-5 w-5" /> {lang === 'th' ? 'โพสต์ประกาศใหม่' : 'Post new announcement'}</h3>
               <div className="grid sm:grid-cols-2 gap-3">

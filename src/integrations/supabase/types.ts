@@ -82,6 +82,7 @@ export type Database = {
           email: string | null
           gold_tickets: number
           id: string
+          is_onboarded: boolean
           last_silver_spin_at: string | null
           platinum_tickets: number
           points: number
@@ -95,6 +96,7 @@ export type Database = {
           email?: string | null
           gold_tickets?: number
           id: string
+          is_onboarded?: boolean
           last_silver_spin_at?: string | null
           platinum_tickets?: number
           points?: number
@@ -108,6 +110,7 @@ export type Database = {
           email?: string | null
           gold_tickets?: number
           id?: string
+          is_onboarded?: boolean
           last_silver_spin_at?: string | null
           platinum_tickets?: number
           points?: number

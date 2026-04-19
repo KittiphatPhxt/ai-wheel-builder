@@ -9,22 +9,37 @@ import { WelcomeDialog } from '@/components/WelcomeDialog';
 
 const Index = () => {
   const { t, lang } = useLang();
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [welcomeOpen, setWelcomeOpen] = useState(false);
 
-  // Show welcome popup once per user
+  // Show welcome popup ONLY ONCE after account creation.
+  // Conditions: user + profile loaded, not admin, profile.is_onboarded === false, no localStorage flag.
   useEffect(() => {
     if (!user || !profile) return;
-    const key = `welcomed-${user.id}`;
-    if (!localStorage.getItem(key)) {
-      setWelcomeOpen(true);
-      localStorage.setItem(key, '1');
-    }
+    if (user.email === 'kittiphat.pnk@gmail.com') return; // admin exclusion
+    const key = `welcome_shown_${user.id}`;
+    if (localStorage.getItem(key) === 'true') return;
+    if ((profile as { is_onboarded?: boolean }).is_onboarded === true) return;
+    setWelcomeOpen(true);
   }, [user, profile]);
+
+  const handleWelcomeClose = async () => {
+    setWelcomeOpen(false);
+    if (!user) return;
+    localStorage.setItem(`welcome_shown_${user.id}`, 'true');
+    try {
+      await import('@/integrations/supabase/client').then(({ supabase }) =>
+        supabase.from('profiles').update({ is_onboarded: true }).eq('id', user.id),
+      );
+      await refreshProfile();
+    } catch (e) {
+      console.error('onboard update failed', e);
+    }
+  };
 
   return (
     <AppShell>
-      <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+      <WelcomeDialog open={welcomeOpen} onClose={handleWelcomeClose} />
 
       {/* Hero */}
       <section className="relative pt-20 pb-24 overflow-hidden">
