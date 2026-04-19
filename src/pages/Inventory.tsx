@@ -9,13 +9,14 @@ import { Eye, Trash2, Globe, Lock, Gift, Box, Copy, Download, ExternalLink, Load
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { downloadSiteZip } from '@/lib/zip';
+import { downloadSiteZip, mergeFiles, type SiteFiles } from '@/lib/zip';
 
 interface Site {
   id: string;
   title: string;
   description: string | null;
   html: string;
+  files: SiteFiles | null;
   mode: 'chat' | 'vision';
   is_public: boolean;
   published_at: string | null;
@@ -87,7 +88,8 @@ const Inventory = () => {
   const download = async (s: Site) => {
     setBusy(s.id);
     try {
-      await downloadSiteZip(s.title, s.html);
+      // Prefer split files when available; fall back to legacy single-html sites
+      await downloadSiteZip(s.title, s.files ?? s.html);
       toast.success(lang === 'th' ? '⬇️ กำลังดาวน์โหลด ZIP' : '⬇️ Downloading ZIP');
     } catch (e) {
       console.error(e);
@@ -95,6 +97,9 @@ const Inventory = () => {
     }
     setBusy(null);
   };
+
+  // Render-ready HTML for previews (merges split files when present, else legacy html)
+  const renderHtml = (s: Site) => (s.files ? mergeFiles(s.files) : s.html);
 
   const renderSitesGrid = () => {
     if (loading) {
