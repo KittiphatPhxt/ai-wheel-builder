@@ -45,7 +45,7 @@ const Inventory = () => {
       supabase.from('sites').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       supabase.from('inventory').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     ]);
-    if (s.data) setSites(s.data as Site[]);
+    if (s.data) setSites(s.data as unknown as Site[]);
     if (i.data) setItems(i.data as InventoryItem[]);
     setLoading(false);
   };
@@ -127,7 +127,7 @@ const Inventory = () => {
           <div key={s.id} className="glass rounded-2xl overflow-hidden flex flex-col group hover:border-primary/30 border border-transparent transition">
             <div className="relative aspect-video bg-white overflow-hidden">
               <iframe
-                srcDoc={s.html}
+                srcDoc={renderHtml(s)}
                 title={s.title}
                 className="w-full h-full origin-top-left scale-[0.4] -translate-x-[30%] -translate-y-[30%] pointer-events-none"
                 sandbox=""
@@ -148,7 +148,7 @@ const Inventory = () => {
               <p className="text-xs text-muted-foreground line-clamp-2 mt-1 flex-1">{s.description}</p>
 
               <div className="grid grid-cols-2 gap-1.5 mt-3">
-                <Button size="sm" variant="outline" onClick={() => setPreviewHtml(s.html)}>
+                <Button size="sm" variant="outline" onClick={() => setPreviewHtml(renderHtml(s))}>
                   <Eye className="h-3.5 w-3.5 mr-1" /> {t('builder_preview')}
                 </Button>
                 <Button

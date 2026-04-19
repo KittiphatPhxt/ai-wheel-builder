@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Sparkles } from 'lucide-react';
+import { mergeFiles, type SiteFiles } from '@/lib/zip';
 
 interface PublicSite {
   id: string;
   title: string;
   html: string;
+  files: SiteFiles | null;
   is_public: boolean;
 }
 
@@ -15,29 +17,41 @@ const ViewSite = () => {
   const [site, setSite] = useState<PublicSite | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [iframeKey, setIframeKey] = useState(0);
 
   useEffect(() => {
     if (!id) return;
     let alive = true;
     (async () => {
-      const { data, error } = await supabase
-        .from('sites')
-        .select('id, title, html, is_public')
-        .eq('id', id)
-        .maybeSingle();
-      if (!alive) return;
-      if (error || !data) {
-        setError('not_found');
-      } else if (!data.is_public) {
-        setError('private');
-      } else {
-        setSite(data as PublicSite);
-        document.title = `${data.title} · AI Web-Builder`;
+      try {
+        const { data, error } = await supabase
+          .from('sites')
+          .select('id, title, html, files, is_public')
+          .eq('id', id)
+          .maybeSingle();
+        if (!alive) return;
+        if (error || !data) {
+          setError('not_found');
+        } else if (!data.is_public) {
+          setError('private');
+        } else {
+          setSite(data as unknown as PublicSite);
+          document.title = `${data.title} · AI Web-Builder`;
+        }
+      } catch (e) {
+        console.error(e);
+        if (alive) setError('not_found');
+      } finally {
+        if (alive) setLoading(false);
       }
-      setLoading(false);
     })();
     return () => { alive = false; };
   }, [id]);
+
+  const renderHtml = useMemo(() => {
+    if (!site) return '';
+    return site.files ? mergeFiles(site.files) : (site.html ?? '');
+  }, [site]);
 
   if (loading) {
     return (
@@ -67,10 +81,12 @@ const ViewSite = () => {
   return (
     <div className="fixed inset-0 bg-white">
       <iframe
+        key={iframeKey}
         title={site.title}
-        srcDoc={site.html}
+        srcDoc={renderHtml}
         className="w-full h-full border-0"
         sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
+        onError={() => setIframeKey((k) => k + 1)}
       />
     </div>
   );
