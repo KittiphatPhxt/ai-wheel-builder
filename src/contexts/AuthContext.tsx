@@ -11,6 +11,7 @@ interface Profile {
   gold_tickets: number;
   platinum_tickets: number;
   last_silver_spin_at: string | null;
+  is_onboarded?: boolean | null;
 }
 
 interface AuthContextValue {
@@ -34,10 +35,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const loadProfile = useCallback(async (uid: string) => {
-    const [{ data: prof }, { data: roles }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      supabase.from('user_roles').select('role').eq('user_id', uid),
-    ]);
+    let { data: prof } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+
+    if (!prof) {
+      const { data: authData } = await supabase.auth.getUser();
+      const u = authData?.user;
+      if (u?.id === uid) {
+        const display =
+          (u.user_metadata as { display_name?: string })?.display_name ??
+          u.email?.split('@')[0] ??
+          'User';
+        const { error: insErr } = await supabase.from('profiles').insert({
+          id: uid,
+          email: u.email ?? null,
+          display_name: display,
+          points: 150,
+          silver_tickets: 1,
+          gold_tickets: 0,
+          platinum_tickets: 0,
+        });
+        if (insErr && insErr.code !== '23505') {
+          console.error('Profile bootstrap failed:', insErr.message);
+        }
+        const again = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+        prof = again.data;
+      }
+    }
+
+    const { data: roles } = await supabase.from('user_roles').select('role').eq('user_id', uid);
     setProfile((prof as Profile) ?? null);
     setIsAdmin((roles ?? []).some((r: { role: string }) => r.role === 'admin'));
   }, []);

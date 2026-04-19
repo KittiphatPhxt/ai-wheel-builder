@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLang } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
-import { Wallet, Loader2, Upload, CheckCircle2, AlertTriangle, Copy, Sparkles, Crown, ShieldCheck, Zap, Clock } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Wallet, Loader2, Upload, CheckCircle2, AlertTriangle, Sparkles, Crown, ShieldCheck, Zap, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import generatePromptPay from 'promptpay-qr';
 import QRCode from 'qrcode';
@@ -15,18 +16,27 @@ const PROMPTPAY_NUMBER = '0640297030';
 const ACCOUNT_NAME = 'กิตติภัทร์ เพ็งน้ำคำ';
 
 interface Pkg {
-  id: 'p149' | 'p399' | 'p990';
+  id: 'p1' | 'p149' | 'p399' | 'p990';
   amount: number;
   points: number;
   gold: number;
   platinum: number;
-  badgeKey: 'topup_starter' | 'topup_popular' | 'topup_pro';
+  badgeKey: 'topup_test' | 'topup_starter' | 'topup_popular' | 'topup_pro';
   popular?: boolean;
   iconColor: string;
   perks: { key: string; th: string; en: string }[];
 }
 
 const PACKAGES: Pkg[] = [
+  {
+    id: 'p1', amount: 1, points: 99, gold: 0, platinum: 0,
+    badgeKey: 'topup_test', iconColor: 'text-secondary',
+    perks: [
+      { key: 'p1', th: 'ทดลองระบบ PromptPay', en: 'Test the PromptPay flow' },
+      { key: 'p2', th: 'รับ 99 แต้มทันที', en: 'Instant 99 points' },
+      { key: 'p3', th: 'ปลอดภัยสำหรับทดสอบ', en: 'Safe test payment' },
+    ],
+  },
   {
     id: 'p149', amount: 149, points: 200, gold: 0, platinum: 0,
     badgeKey: 'topup_starter', iconColor: 'text-secondary',
@@ -77,6 +87,13 @@ const Topup = () => {
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [history, setHistory] = useState<TopupRow[]>([]);
+  const [showAiError, setShowAiError] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase.from('topup_requests').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10);
+    if (data) setHistory(data as TopupRow[]);
+  }, [user]);
 
   useEffect(() => {
     const payload = generatePromptPay(PROMPTPAY_NUMBER, { amount: pkg.amount });
@@ -85,12 +102,14 @@ const Topup = () => {
       .catch(console.error);
   }, [pkg.amount]);
 
-  const loadHistory = async () => {
-    if (!user) return;
-    const { data } = await supabase.from('topup_requests').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10);
-    if (data) setHistory(data as TopupRow[]);
-  };
-  useEffect(() => { loadHistory(); /* eslint-disable-next-line */ }, [user?.id]);
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  // Show AI error popup on page load
+  useEffect(() => {
+    setShowAiError(true);
+  }, []);
 
   const fireWinConfetti = () => {
     const fire = (origin: { x: number; y: number }) =>
@@ -137,7 +156,13 @@ const Topup = () => {
       toast.dismiss(verifyToast);
 
       if (error) {
-        toast.error(error.message || (lang === 'th' ? 'ตรวจสลิปไม่สำเร็จ' : 'Verification failed'));
+        // Check if it's an AI server error
+        const isAiError = error.message?.includes('AI') || error.message?.includes('Rate limited') || error.message?.includes('Credits exhausted') || error.message?.includes('verify failed');
+        if (isAiError) {
+          setShowAiError(true);
+        } else {
+          toast.error(error.message || (lang === 'th' ? 'ตรวจสลิปไม่สำเร็จ' : 'Verification failed'));
+        }
         setVerifying(false);
         return;
       }
@@ -178,11 +203,6 @@ const Topup = () => {
     }
   };
 
-  const copy = (txt: string) => {
-    navigator.clipboard.writeText(txt);
-    toast.success(lang === 'th' ? 'คัดลอกแล้ว' : 'Copied');
-  };
-
   const statusBadge = (s: string, auto: boolean) => {
     if (auto) return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-success/20 text-success">{t('topup_auto_credited')}</span>;
     const map: Record<string, { label: string; cls: string }> = {
@@ -211,7 +231,7 @@ const Topup = () => {
         </div>
 
         {/* Sales-optimized package cards */}
-        <div className="grid sm:grid-cols-3 gap-5 mb-10">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10 stagger-fade-up">
           {PACKAGES.map((p) => {
             const selected = pkgId === p.id;
             const cardGlow =
@@ -281,22 +301,15 @@ const Topup = () => {
           })}
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid lg:grid-cols-2 gap-6 stagger-fade-up">
           {/* QR side */}
-          <div className="glass-strong rounded-2xl p-6 text-center">
+          <div className="glass-strong rounded-2xl p-6 text-center hover-lift">
             <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">{t('topup_promptpay')}</div>
             {qrUrl && <img src={qrUrl} alt="PromptPay QR" className="mx-auto rounded-xl bg-white p-3 max-w-[260px]" />}
             <div className="mt-4 space-y-2 text-sm">
               <div className="flex items-center justify-center gap-2">
                 <span className="text-muted-foreground">{t('topup_account_name')}:</span>
                 <span className="font-semibold">{ACCOUNT_NAME}</span>
-              </div>
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-muted-foreground">{t('topup_account_number')}:</span>
-                <span className="font-mono font-semibold">{PROMPTPAY_NUMBER}</span>
-                <button onClick={() => copy(PROMPTPAY_NUMBER)} className="text-muted-foreground hover:text-foreground">
-                  <Copy className="h-3.5 w-3.5" />
-                </button>
               </div>
               <div className="text-3xl font-display font-bold text-gradient mt-3">฿{pkg.amount}</div>
             </div>
@@ -308,7 +321,7 @@ const Topup = () => {
           </div>
 
           {/* Slip upload */}
-          <div className="glass-strong rounded-2xl p-6 space-y-4">
+          <div className="glass-strong rounded-2xl p-6 space-y-4 hover-lift">
             <h2 className="font-display font-semibold text-lg flex items-center gap-2">
               <Upload className="h-5 w-5" /> {t('topup_upload_slip')}
             </h2>
@@ -384,6 +397,34 @@ const Topup = () => {
           </div>
         )}
       </div>
+
+      <AlertDialog open={showAiError} onOpenChange={setShowAiError}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-warning" />
+              {lang === 'th' ? 'บริการตรวจสอบสลิปชั่วคราวไม่พร้อมใช้งาน' : 'Slip Verification Service Temporarily Unavailable'}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                {lang === 'th'
+                  ? 'ขณะนี้บริการตรวจสอบสลิปด้วย AI อยู่ในช่วงทดสอบและปรับปรุง ไม่สามารถใช้งานได้ชั่วคราว'
+                  : 'The AI slip verification service is currently in testing and maintenance mode, temporarily unavailable.'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {lang === 'th'
+                  ? 'สลิปจะถูกส่งไปตรวจสอบด้วยตนเองโดยแอดมิน โปรดรอการแจ้งเตือนทางอีเมลหรือแชท'
+                  : 'Your slip will be manually reviewed by an admin. Please wait for email or chat notification.'}
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setShowAiError(false)}>
+              {lang === 'th' ? 'เข้าใจแล้ว' : 'Understood'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 };

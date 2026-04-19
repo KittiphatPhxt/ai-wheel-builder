@@ -7,10 +7,33 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Shield, Check, X, Eye, Coins, Search, Megaphone, Disc3, Loader2, Globe, Lock } from 'lucide-react';
+import {
+  Shield,
+  Check,
+  X,
+  Eye,
+  Coins,
+  Search,
+  Megaphone,
+  Disc3,
+  Loader2,
+  Globe,
+  Lock,
+  Trophy,
+  Radio,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface Topup {
   id: string;
@@ -129,11 +152,20 @@ const Admin = () => {
   const [previewSlip, setPreviewSlip] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState('');
 
+  const adminStats = useMemo(() => ({
+    pendingTopups: topups.filter((tu) => tu.status === 'pending').length,
+    users: profiles.length,
+    sites: sites.length,
+    activeAnnouncements: announcements.filter((a) => a.is_active).length,
+  }), [topups, profiles, sites, announcements]);
+
   // Announcement form
   const [annTH, setAnnTH] = useState('');
   const [annEN, setAnnEN] = useState('');
   const [annVariant, setAnnVariant] = useState('info');
   const [annPosting, setAnnPosting] = useState(false);
+  const [clearFeedDialogOpen, setClearFeedDialogOpen] = useState(false);
+  const [clearFeedLoading, setClearFeedLoading] = useState(false);
 
   const load = async () => {
     const [tu, pr, st, wp, an] = await Promise.all([
@@ -206,11 +238,47 @@ const Admin = () => {
     load();
   };
 
-  const resetLiveFeed = async () => {
-    if (!confirm(lang === 'th' ? 'ล้างประวัติผู้ชนะทั้งหมด?' : 'Clear ALL winner history?')) return;
-    const { error } = await supabase.from('winners_feed').delete().not('id', 'is', null);
-    if (error) toast.error(error.message);
-    else toast.success(lang === 'th' ? '🔄 ล้างฟีดแล้ว' : '🔄 Live feed cleared');
+  /** @returns true if dialog can close (success or harmless empty). false = error, keep dialog open. */
+  const resetLiveFeed = async (): Promise<boolean> => {
+    const { count: before } = await supabase
+      .from('winners_feed')
+      .select('*', { count: 'exact', head: true });
+    const { data: deleted, error } = await supabase
+      .from('winners_feed')
+      .delete()
+      .not('id', 'is', null)
+      .select('id');
+    if (error) {
+      toast.error(error.message);
+      return false;
+    }
+    const n = deleted?.length ?? 0;
+    if (n === 0 && (before ?? 0) > 0) {
+      toast.error(
+        lang === 'th'
+          ? 'ลบไม่สำเร็จ (สิทธิ์หรือนโยบาย DB) — รัน migration winners_feed admin delete'
+          : 'Delete failed (RLS). Deploy migration for admin DELETE on winners_feed.',
+      );
+      return false;
+    }
+    if (n === 0) {
+      toast.message(lang === 'th' ? 'ฟีดว่างอยู่แล้ว' : 'Feed was already empty');
+      return true;
+    }
+    toast.success(
+      lang === 'th' ? `🔄 ล้างฟีดแล้ว (${n} รายการ)` : `🔄 Cleared ${n} winner row(s) from DB`,
+    );
+    return true;
+  };
+
+  const handleConfirmClearFeed = async () => {
+    setClearFeedLoading(true);
+    try {
+      const ok = await resetLiveFeed();
+      if (ok) setClearFeedDialogOpen(false);
+    } finally {
+      setClearFeedLoading(false);
+    }
   };
 
   const updatePrizeWeight = async (id: string, weight: number) => {
@@ -260,6 +328,25 @@ const Admin = () => {
           <Shield className="h-7 w-7" /> {t('admin_title')}
         </h1>
 
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="glass rounded-3xl p-4">
+            <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'คำขอเติมเครดิต' : 'Topup requests'}</p>
+            <p className="mt-3 text-3xl font-semibold">{adminStats.pendingTopups}</p>
+          </div>
+          <div className="glass rounded-3xl p-4">
+            <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'ผู้ใช้' : 'Users'}</p>
+            <p className="mt-3 text-3xl font-semibold">{adminStats.users}</p>
+          </div>
+          <div className="glass rounded-3xl p-4">
+            <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'เว็บไซต์' : 'Sites'}</p>
+            <p className="mt-3 text-3xl font-semibold">{adminStats.sites}</p>
+          </div>
+          <div className="glass rounded-3xl p-4">
+            <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'ประกาศ LIVE' : 'Live announcements'}</p>
+            <p className="mt-3 text-3xl font-semibold">{adminStats.activeAnnouncements}</p>
+          </div>
+        </div>
+
         <Tabs defaultValue="topups" className="mt-6">
           <TabsList className="glass flex-wrap h-auto">
             <TabsTrigger value="topups">{t('admin_topups')}</TabsTrigger>
@@ -271,7 +358,16 @@ const Admin = () => {
 
           {/* TOPUPS */}
           <TabsContent value="topups" className="mt-4">
-            <div className="glass rounded-2xl overflow-x-auto">
+            <div className="glass-strong rounded-3xl p-5 mb-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'คำขอเติมเครดิต' : 'Topup requests'}</p>
+                  <h2 className="mt-2 text-xl font-semibold">{topups.length} {lang === 'th' ? 'รายการ' : 'requests'}</h2>
+                </div>
+                <p className="text-sm text-muted-foreground">{lang === 'th' ? 'จัดการคำขอและตรวจสอบ AI verification' : 'Review requests and AI verification status'}</p>
+              </div>
+            </div>
+            <div className="glass rounded-3xl overflow-x-auto">
               <table className="w-full text-sm min-w-[800px]">
                 <thead className="bg-white/5 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -341,17 +437,25 @@ const Admin = () => {
           </TabsContent>
 
           {/* USER MANAGER */}
-          <TabsContent value="users" className="mt-4 space-y-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder={t('admin_search_user')}
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                className="pl-9 glass"
-              />
+          <TabsContent value="users" className="mt-4 space-y-4">
+            <div className="glass-strong rounded-3xl p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'ผู้ใช้ทั้งหมด' : 'All users'}</p>
+                  <h2 className="mt-2 text-xl font-semibold">{filteredProfiles.length} {lang === 'th' ? 'บัญชี' : 'accounts'}</h2>
+                </div>
+                <div className="relative w-full sm:w-80">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder={t('admin_search_user')}
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    className="pl-9 glass w-full"
+                  />
+                </div>
+              </div>
             </div>
-            <div className="glass rounded-2xl overflow-x-auto">
+            <div className="glass rounded-3xl overflow-x-auto">
               <table className="w-full text-sm min-w-[900px]">
                 <thead className="bg-white/5 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -381,7 +485,16 @@ const Admin = () => {
 
           {/* SITE OVERSIGHT */}
           <TabsContent value="sites" className="mt-4">
-            <div className="glass rounded-2xl overflow-x-auto">
+            <div className="glass-strong rounded-3xl p-5 mb-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'เว็บไซต์ที่จัดการ' : 'Managed websites'}</p>
+                  <h2 className="mt-2 text-xl font-semibold">{sites.length} {lang === 'th' ? 'เว็บ' : 'sites'}</h2>
+                </div>
+                <p className="text-sm text-muted-foreground">{lang === 'th' ? 'เปิด/ปิดการเผยแพร่เว็บไซต์จากที่นี่' : 'Toggle site visibility from here'}</p>
+              </div>
+            </div>
+            <div className="glass rounded-3xl overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-white/5 text-xs uppercase text-muted-foreground">
                   <tr>
@@ -430,15 +543,24 @@ const Admin = () => {
 
           {/* ODDS CONTROLLER */}
           <TabsContent value="odds" className="mt-4 space-y-6">
-            <div className="text-sm text-muted-foreground flex items-center gap-2">
-              <Disc3 className="h-4 w-4" />
-              {lang === 'th' ? 'ปรับ weight เพื่อเพิ่ม/ลดโอกาสออก รางวัลที่ weight=0 จะไม่มีโอกาสออก' : 'Adjust weight to tune odds. Weight 0 means the prize cannot be won.'}
+            <div className="glass-strong rounded-3xl p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'โอกาสรางวัล' : 'Odds controller'}</p>
+                  <h2 className="mt-2 text-xl font-semibold">{lang === 'th' ? 'ปรับน้ำหนักรางวัล' : 'Tune prize weights'}</h2>
+                </div>
+                <div className="text-sm text-muted-foreground flex items-center gap-2">
+                  <Disc3 className="h-4 w-4" />
+                  {lang === 'th' ? 'ปรับ weight เพื่อเพิ่ม/ลดโอกาสออก รางวัลที่ weight=0 จะไม่มีโอกาสออก' : 'Adjust weight to tune odds. Weight 0 means the prize cannot be won.'}
+                </div>
+              </div>
             </div>
-            {(['silver', 'gold', 'platinum'] as const).map((wheel) => {
+            <div className="grid gap-4">
+              {(['silver', 'gold', 'platinum'] as const).map((wheel) => {
               const list = prizesByWheel[wheel] ?? [];
               const total = list.reduce((s, p) => s + p.weight, 0) || 1;
               return (
-                <div key={wheel} className="glass-strong rounded-2xl p-4">
+                <div key={wheel} className="glass-strong rounded-3xl p-5">
                   <h3 className="font-display font-semibold uppercase tracking-wider text-sm mb-3">{wheel}</h3>
                   <div className="space-y-2">
                     {list.map((p) => {
@@ -471,38 +593,124 @@ const Admin = () => {
                 </div>
               );
             })}
+            </div>
           </TabsContent>
 
           {/* ANNOUNCEMENTS */}
           <TabsContent value="announce" className="mt-4 space-y-4">
-            <div className="flex justify-end">
-              <Button variant="destructive" size="sm" onClick={resetLiveFeed}>
-                <X className="h-4 w-4 mr-1.5" /> {lang === 'th' ? 'ล้าง Live Feed ผู้ชนะ' : 'Reset Live Feed'}
-              </Button>
-            </div>
-            <div className="glass-strong rounded-2xl p-5 space-y-3">
-              <h3 className="font-display font-semibold flex items-center gap-2"><Megaphone className="h-5 w-5" /> {lang === 'th' ? 'โพสต์ประกาศใหม่' : 'Post new announcement'}</h3>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <Textarea placeholder="ข้อความภาษาไทย" value={annTH} onChange={(e) => setAnnTH(e.target.value)} rows={2} />
-                <Textarea placeholder="English message" value={annEN} onChange={(e) => setAnnEN(e.target.value)} rows={2} />
+            <div className="grid gap-4 xl:grid-cols-[1fr_0.85fr]">
+              <div className="glass-strong rounded-3xl p-5 space-y-4">
+                <div>
+                  <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'ประกาศระบบ' : 'Announcement manager'}</p>
+                  <h2 className="mt-2 text-xl font-semibold">{lang === 'th' ? 'โพสต์และควบคุม Live' : 'Publish and control live messages'}</h2>
+                </div>
+                <div className="space-y-3">
+                  <Textarea placeholder="ข้อความภาษาไทย" value={annTH} onChange={(e) => setAnnTH(e.target.value)} rows={2} />
+                  <Textarea placeholder="English message" value={annEN} onChange={(e) => setAnnEN(e.target.value)} rows={2} />
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <select
+                    value={annVariant}
+                    onChange={(e) => setAnnVariant(e.target.value)}
+                    className="glass rounded-lg px-3 py-2 text-sm bg-input"
+                  >
+                    <option value="info">Info</option>
+                    <option value="success">Success</option>
+                    <option value="warning">Warning</option>
+                    <option value="danger">Danger</option>
+                  </select>
+                  <Button onClick={postAnnouncement} disabled={annPosting} className="bg-gradient-hero text-primary-foreground border-0">
+                    {annPosting ? <Loader2 className="h-4 w-4 animate-spin" /> : (lang === 'th' ? 'เผยแพร่' : 'Publish')}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{lang === 'th' ? 'การเผยแพร่ใหม่จะปิดประกาศเก่า' : 'Publishing deactivates previous active announcements.'}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <select
-                  value={annVariant}
-                  onChange={(e) => setAnnVariant(e.target.value)}
-                  className="glass rounded-lg px-3 py-2 text-sm bg-input"
-                >
-                  <option value="info">Info</option>
-                  <option value="success">Success</option>
-                  <option value="warning">Warning</option>
-                  <option value="danger">Danger</option>
-                </select>
-                <Button onClick={postAnnouncement} disabled={annPosting} className="bg-gradient-hero text-primary-foreground border-0">
-                  {annPosting ? <Loader2 className="h-4 w-4 animate-spin" /> : (lang === 'th' ? 'เผยแพร่' : 'Publish')}
+              <div className="glass rounded-3xl p-5">
+                <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'รายการประกาศล่าสุด' : 'Recent announcements'}</p>
+                <div className="mt-3 text-3xl font-semibold">{announcements.length}</div>
+                <p className="mt-2 text-sm text-muted-foreground">{lang === 'th' ? 'จัดการสถานะ และลบประกาศได้ที่นี่' : 'Manage status and delete announcements here.'}</p>
+              </div>
+            </div>
+
+            <div className="glass rounded-3xl p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">{lang === 'th' ? 'ล้าง Live Feed ผู้ชนะ' : 'Reset winners live feed'}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{lang === 'th' ? 'ล้างฟีดผู้ชนะออกจาก DB แล้ว LIVE ticker จะเริ่มฟีดใหม่จากการหมุนใหม่' : 'Clear winners feed from DB. The LIVE ticker will rebuild as new spins occur.'}</p>
+                </div>
+                <Button variant="destructive" size="sm" onClick={() => setClearFeedDialogOpen(true)}>
+                  <X className="h-4 w-4 mr-1.5" /> {lang === 'th' ? 'ล้าง Live Feed' : 'Clear Live Feed'}
                 </Button>
-                <span className="text-xs text-muted-foreground">{lang === 'th' ? 'การเผยแพร่ใหม่จะปิดประกาศเก่า' : 'Publishing deactivates previous active ones'}</span>
               </div>
             </div>
+
+            <AlertDialog open={clearFeedDialogOpen} onOpenChange={setClearFeedDialogOpen}>
+              <AlertDialogContent
+                className={cn(
+                  'sm:max-w-[440px] border border-white/10 bg-card/95 p-0 shadow-2xl',
+                  'backdrop-blur-xl rounded-2xl overflow-hidden gap-0',
+                  'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+                )}
+              >
+                <div className="relative px-6 pt-8 pb-2">
+                  <div
+                    className="pointer-events-none absolute inset-0 opacity-[0.35]"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 80% 60% at 50% -20%, hsl(var(--destructive) / 0.35), transparent 55%)',
+                    }}
+                  />
+                  <div className="relative flex flex-col items-center text-center">
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-destructive/25 bg-gradient-to-br from-destructive/20 to-destructive/5 shadow-inner">
+                      <Trophy className="h-7 w-7 text-destructive" strokeWidth={1.75} />
+                    </div>
+                    <AlertDialogHeader className="space-y-2 sm:text-center">
+                      <AlertDialogTitle className="font-display text-xl tracking-tight">
+                        {lang === 'th' ? 'ล้างฟีดผู้ชนะทั้งหมด?' : 'Clear the winners live feed?'}
+                      </AlertDialogTitle>
+                      <AlertDialogDescription asChild>
+                        <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
+                          <p>
+                            {lang === 'th'
+                              ? 'จะลบรายการในตาราง winners_feed จากฐานข้อมูลทั้งหมด แถบ LIVE บนหน้าเว็บจะว่างทันที'
+                              : 'This removes every row in winners_feed from the database. The LIVE ticker will go empty for everyone.'}
+                          </p>
+                          <div className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-foreground/90">
+                            <Radio className="h-3.5 w-3.5 shrink-0 text-warning" />
+                            <span>
+                              {lang === 'th'
+                                ? 'การกระทำนี้ไม่สามารถย้อนกลับได้ — ผู้เล่นที่หมุนวงล้อหลังจากนี้จะเริ่มฟีดใหม่'
+                                : 'This cannot be undone. New spins will rebuild the feed over time.'}
+                            </span>
+                          </div>
+                        </div>
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                  </div>
+                </div>
+                <AlertDialogFooter className="flex-col-reverse gap-2 border-t border-white/10 bg-black/25 px-6 py-4 sm:flex-row sm:justify-end sm:space-x-2">
+                  <AlertDialogCancel
+                    disabled={clearFeedLoading}
+                    className="w-full border-white/15 bg-transparent hover:bg-white/10 sm:w-auto"
+                  >
+                    {lang === 'th' ? 'ยกเลิก' : 'Cancel'}
+                  </AlertDialogCancel>
+                  <Button
+                    variant="destructive"
+                    className="w-full gap-2 sm:w-auto shadow-lg shadow-destructive/25"
+                    disabled={clearFeedLoading}
+                    onClick={handleConfirmClearFeed}
+                  >
+                    {clearFeedLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <X className="h-4 w-4" />
+                    )}
+                    {lang === 'th' ? 'ล้างฟีด' : 'Clear feed'}
+                  </Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
 
             <div className="glass rounded-2xl overflow-x-auto">
               <table className="w-full text-sm">

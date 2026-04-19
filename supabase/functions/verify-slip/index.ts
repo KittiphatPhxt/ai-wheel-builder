@@ -7,17 +7,20 @@
 //
 // Returns: { auto_credited, status, ai: {...}, hash, duplicate, error? }
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+// @deno-types="https://esm.sh/@supabase/supabase-js@2.45.0/dist/module/index.d.ts"
+import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 const RECEIVER_KEYWORDS = ["กิตติภัทร", "เพ็งน้ำคำ", "Kittiphat", "Phengnamkham"];
 const PROMPTPAY_LAST4 = "7030"; // last 4 digits of 0640297030
 
 const PACKAGES: Record<string, { amount: number; points: number; gold: number; platinum: number }> = {
+  p1: { amount: 1, points: 99, gold: 0, platinum: 0 },
   p149: { amount: 149, points: 200, gold: 0, platinum: 0 },
   p399: { amount: 399, points: 700, gold: 1, platinum: 0 },
   p990: { amount: 990, points: 2500, gold: 0, platinum: 3 },
@@ -52,18 +55,24 @@ function isRecentDate(detected?: string): boolean {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   try {
-    const { imageBase64, packageId } = await req.json();
-    if (!imageBase64) throw new Error("imageBase64 required");
-    if (!packageId || !PACKAGES[packageId]) throw new Error("invalid packageId");
+    const payload = await req.json().catch(() => null);
+    const imageBase64 = payload?.imageBase64;
+    const packageId = payload?.packageId;
+    if (!imageBase64) {
+      return new Response(JSON.stringify({ error: "imageBase64 required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (!packageId || !PACKAGES[packageId]) {
+      return new Response(JSON.stringify({ error: "invalid packageId" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const pkg = PACKAGES[packageId];
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") ?? Deno.env.get("OPENROUTER_API_KEY");
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not set");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY or OPENROUTER_API_KEY not set");
     if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error("Supabase env missing");
 
     // Identify caller

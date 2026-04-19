@@ -23,20 +23,20 @@ const About = () => {
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div className="glass rounded-2xl p-6">
+        <div className="grid sm:grid-cols-2 gap-4 stagger-fade-up">
+          <div className="glass rounded-2xl p-6 hover-lift">
             <Mail className="h-7 w-7 text-secondary mb-3" />
             <h3 className="font-semibold mb-1">{isTh ? 'อีเมล' : 'Email'}</h3>
             <a href="mailto:support@aiwebbuilder.app" className="text-sm text-muted-foreground hover:text-foreground">
               support@aiwebbuilder.app
             </a>
           </div>
-          <div className="glass rounded-2xl p-6">
+          <div className="glass rounded-2xl p-6 hover-lift">
             <MessageCircle className="h-7 w-7 text-primary mb-3" />
             <h3 className="font-semibold mb-1">{isTh ? 'เวลาทำการ' : 'Hours'}</h3>
             <p className="text-sm text-muted-foreground">{isTh ? 'จันทร์–ศุกร์ 09:00–18:00 (GMT+7)' : 'Mon–Fri 09:00–18:00 (GMT+7)'}</p>
           </div>
-          <div className="glass rounded-2xl p-6 sm:col-span-2">
+          <div className="glass rounded-2xl p-6 sm:col-span-2 hover-lift">
             <Shield className="h-7 w-7 text-warning mb-3" />
             <h3 className="font-semibold mb-1">{isTh ? 'รายงานปัญหา / ละเมิด' : 'Report abuse'}</h3>
             <p className="text-sm text-muted-foreground">

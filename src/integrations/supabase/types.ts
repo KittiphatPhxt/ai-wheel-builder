@@ -385,6 +385,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      deduct_builder_points: {
+        Args: {
+          p_amount: number
+        }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

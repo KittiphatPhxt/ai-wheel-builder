@@ -1,7 +1,9 @@
-project_id = "knopxldftbrshnxrdwts"
+project_id = "edhexuqlavrjcqqjhixn"
 
+# JWT verification off: publishable keys (sb_publishable_…) are not JWTs; gateway would 401 when client falls back to key as Bearer.
+# The function does not trust the JWT for billing — credits are deducted in Postgres after success.
 [functions.build-site]
 verify_jwt = false
 
 [functions.verify-slip]
-verify_jwt = true
+verify_jwt = false

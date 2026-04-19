@@ -43,26 +43,24 @@ export function AnnouncementBanner() {
   if (!active || dismissed === active.id) return null;
 
   const variantCls =
-    active.variant === 'warning' ? 'bg-warning/15 text-warning border-warning/30'
-    : active.variant === 'success' ? 'bg-success/15 text-success border-success/30'
-    : active.variant === 'danger' ? 'bg-destructive/15 text-destructive border-destructive/30'
-    : 'bg-primary/10 text-primary-glow border-primary/25';
-
-  const dismiss = () => {
-    setDismissed(active.id);
-    localStorage.setItem(DISMISS_KEY, active.id);
-  };
+    active.variant === 'warning' ? 'bg-warning/20 text-warning'
+    : active.variant === 'success' ? 'bg-success/20 text-success'
+    : active.variant === 'danger' ? 'bg-destructive/20 text-destructive'
+    : 'bg-primary/15 text-primary';
 
   const message = lang === 'th' ? active.message_th : active.message_en;
 
   return (
-    <div className={cn('border-y backdrop-blur-md', variantCls)}>
-      <div className="container flex items-center gap-3 py-2 text-sm">
-        <Megaphone className="h-4 w-4 shrink-0" />
-        <p className="flex-1 truncate font-medium">{message}</p>
-        <button onClick={dismiss} className="opacity-60 hover:opacity-100 shrink-0" aria-label="Dismiss">
-          <X className="h-4 w-4" />
-        </button>
+    <div className={cn('bg-slate-950/95 shadow-[0_0_50px_rgba(103,63,255,0.18)]', variantCls)}>
+      <div className="container flex items-center gap-3 py-3 text-sm">
+        <div className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-current shrink-0">
+          <Megaphone className="h-4 w-4" /> {lang === 'th' ? 'ประกาศ' : 'Ann'}
+        </div>
+        <div className="flex-1 min-w-0 overflow-hidden relative">
+          <div className="announcement-track inline-flex items-center whitespace-nowrap text-sm font-medium">
+            <span className="announcement-item">{message}</span>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { useLang } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
-import { Disc3, Loader2, Trophy, Ticket } from 'lucide-react';
+import { Disc3, Gift, Loader2, Trophy, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import confetti from 'canvas-confetti';
@@ -25,6 +25,17 @@ interface Prize {
   sort_order: number;
 }
 
+interface SpinReward {
+  id: string;
+  wheel: WheelTier;
+  prize_label: string;
+  points_awarded: number;
+  silver_tickets_awarded: number;
+  gold_tickets_awarded: number;
+  platinum_tickets_awarded: number;
+  created_at: string;
+}
+
 function pickPrize(prizes: Prize[]): { prize: Prize; index: number } {
   const usable = prizes.filter((p) => p.weight > 0);
   const total = usable.reduce((s, p) => s + p.weight, 0);
@@ -38,6 +49,14 @@ function pickPrize(prizes: Prize[]): { prize: Prize; index: number } {
     }
   }
   return { prize: usable[0], index: 0 };
+}
+
+function formatDuration(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function fireConfetti(big: boolean) {
@@ -127,6 +146,29 @@ const Wheels = () => {
   const [loadingPrizes, setLoadingPrizes] = useState(true);
   const [spinning, setSpinning] = useState<WheelTier | null>(null);
   const [rotations, setRotations] = useState<Record<WheelTier, number>>({ silver: 0, gold: 0, platinum: 0 });
+  const [silverCooldownRemaining, setSilverCooldownRemaining] = useState(0);
+  const [rewards, setRewards] = useState<SpinReward[]>([]);
+
+  const tickets: Record<WheelTier, number> = {
+    silver: profile?.silver_tickets ?? 0,
+    gold: profile?.gold_tickets ?? 0,
+    platinum: profile?.platinum_tickets ?? 0,
+  };
+
+  const silverLastFreeSpinAt = profile?.last_silver_spin_at ? Date.parse(profile.last_silver_spin_at) : null;
+  const silverNextFreeSpinAt = silverLastFreeSpinAt ? silverLastFreeSpinAt + 24 * 60 * 60 * 1000 : null;
+  const silverDailyAvailable = silverNextFreeSpinAt === null || silverCooldownRemaining === 0;
+  const hasSilverTicket = tickets.silver > 0;
+
+  const loadRewards = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('wheel_spins')
+      .select('id, wheel, prize_label, points_awarded, silver_tickets_awarded, gold_tickets_awarded, platinum_tickets_awarded, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+    if (data) setRewards(data as SpinReward[]);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -146,25 +188,32 @@ const Wheels = () => {
     return () => { alive = false; supabase.removeChannel(ch); };
   }, []);
 
-  const canSpinSilverDaily = (() => {
-    if (!profile?.last_silver_spin_at) return true;
-    const last = new Date(profile.last_silver_spin_at);
-    const today = new Date();
-    return last.toDateString() !== today.toDateString();
-  })();
+  useEffect(() => {
+    if (!silverNextFreeSpinAt) {
+      setSilverCooldownRemaining(0);
+      return;
+    }
 
-  const tickets: Record<WheelTier, number> = {
-    silver: profile?.silver_tickets ?? 0,
-    gold: profile?.gold_tickets ?? 0,
-    platinum: profile?.platinum_tickets ?? 0,
-  };
+    const tick = () => {
+      const remaining = silverNextFreeSpinAt - Date.now();
+      setSilverCooldownRemaining(Math.max(0, remaining));
+    };
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [silverNextFreeSpinAt]);
+
+  useEffect(() => {
+    loadRewards();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const spin = async (tier: WheelTier) => {
     if (!user || !profile) return;
     if (spinning) return;
     if (prizes[tier].length === 0) return;
 
-    if (tier === 'silver' && tickets.silver === 0 && !canSpinSilverDaily) {
+    if (tier === 'silver' && tickets.silver === 0 && !silverDailyAvailable) {
       toast.error(t('wheel_silver_cooldown'));
       return;
     }
@@ -215,29 +264,18 @@ const Wheels = () => {
       platinum_tickets_awarded: prize.platinum_tickets_awarded,
     });
 
-    if (prize.silver_tickets_awarded || prize.gold_tickets_awarded || prize.platinum_tickets_awarded) {
-      await supabase.from('inventory').insert({
-        user_id: user.id,
-        item_type: 'reward',
-        item_label: prize.label,
-        metadata: { wheel: tier },
-      });
-    }
-
-    const noteworthy = prize.is_jackpot || prize.points_awarded >= 100 || prize.gold_tickets_awarded > 0 || prize.platinum_tickets_awarded > 0;
-    if (noteworthy) {
-      await supabase.from('winners_feed').insert({
-        display_name: profile.display_name ?? 'Player',
-        wheel: tier,
-        prize_label: prize.label,
-      });
-    }
+    await supabase.from('winners_feed').insert({
+      display_name: profile.display_name ?? 'Player',
+      wheel: tier,
+      prize_label: prize.label,
+    });
 
     const bigWin = prize.is_jackpot || tier === 'platinum' || prize.points_awarded >= 500;
     if (bigWin) fireConfetti(true);
     else if (prize.points_awarded >= 50 || prize.silver_tickets_awarded || prize.gold_tickets_awarded) fireConfetti(false);
 
     await refreshProfile();
+    await loadRewards();
     toast.success(`${prize.is_jackpot ? '🎰 ' : ''}${t('wheel_won')} ${prize.label}`, {
       duration: prize.is_jackpot ? 6000 : 4000,
     });
@@ -259,7 +297,7 @@ const Wheels = () => {
           <p className="text-muted-foreground mt-2">{t('wheels_sub')}</p>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6 stagger-fade-up">
           {cards.map((c) => (
             <div key={c.tier} className={cn('glass-strong rounded-3xl p-6 ring-2 transition-all hover:scale-[1.02]', c.ringClass)}>
               <div className="text-center mb-4">
@@ -283,26 +321,78 @@ const Wheels = () => {
                   <Ticket className={cn('h-4 w-4', c.tier === 'silver' ? 'text-silver' : c.tier === 'gold' ? 'text-gold' : 'text-platinum')} />
                   <span>{tickets[c.tier]} {lang === 'th' ? 'ตั๋ว' : 'tickets'}</span>
                 </div>
-                {c.tier === 'silver' && tickets.silver === 0 && (
+                {c.tier === 'silver' && (
                   <span className="text-xs text-muted-foreground">
-                    {canSpinSilverDaily ? (lang === 'th' ? '🎁 ฟรีรายวัน' : '🎁 Free daily') : t('wheel_silver_cooldown')}
+                    {hasSilverTicket
+                      ? (lang === 'th' ? '🎫 มีตั๋วเงินพร้อมใช้งาน' : '🎫 Silver ticket available')
+                      : silverDailyAvailable
+                        ? (lang === 'th' ? '🎁 ฟรีรายวัน' : '🎁 Free daily')
+                        : (lang === 'th' ? `รออีก ${formatDuration(silverCooldownRemaining)} เพื่อหมุนฟรีใหม่` : `Next free spin in ${formatDuration(silverCooldownRemaining)}`)
+                    }
                   </span>
                 )}
               </div>
 
               <Button
                 onClick={() => spin(c.tier)}
-                disabled={spinning !== null || loadingPrizes}
+                disabled={spinning !== null || loadingPrizes || (c.tier === 'silver' && tickets.silver === 0 && !silverDailyAvailable)}
                 className={cn('w-full mt-4 h-12 font-bold text-base border-0 text-background bg-gradient-to-r', c.gradient)}
               >
                 {spinning === c.tier ? (
                   <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('wheel_spinning')}</>
+                ) : c.tier === 'silver' && tickets.silver === 0 && !silverDailyAvailable ? (
+                  lang === 'th'
+                    ? `รออีก ${formatDuration(silverCooldownRemaining)} เพื่อหมุนฟรีใหม่`
+                    : `Next free spin in ${formatDuration(silverCooldownRemaining)}`
                 ) : (
                   t('wheel_spin')
                 )}
               </Button>
             </div>
           ))}
+        </div>
+
+        <div className="mt-12">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="font-display text-3xl font-bold text-gradient">{t('inventory_rewards')}</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {rewards.length > 0
+                  ? (lang === 'th' ? 'รางวัลที่คุณได้รับจากการหมุนวงล้อ' : 'Prizes you have collected from wheel spins')
+                  : (lang === 'th' ? 'ยังไม่มีรางวัลในคลัง' : 'No rewards yet')}
+              </p>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {rewards.length} {lang === 'th' ? 'รางวัล' : 'rewards'}
+            </div>
+          </div>
+
+          {rewards.length === 0 ? (
+            <div className="glass rounded-2xl p-10 text-center text-muted-foreground">
+              {t('inventory_empty_rewards')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {rewards.map((item) => (
+                <div key={item.id} className="glass rounded-3xl p-3 hover-lift border border-white/10">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-1.5 text-warning">
+                      <Gift className="h-4 w-4" />
+                      <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{lang === 'th' ? 'รางวัล' : 'Reward'}</span>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</span>
+                  </div>
+                  <div className="font-semibold text-sm text-center leading-tight">{item.prize_label}</div>
+                  <div className="mt-2 text-[11px] text-muted-foreground text-center space-y-1">
+                    {item.points_awarded > 0 && <div>+{item.points_awarded} pts</div>}
+                    {item.silver_tickets_awarded > 0 && <div>+{item.silver_tickets_awarded} Silver</div>}
+                    {item.gold_tickets_awarded > 0 && <div>+{item.gold_tickets_awarded} Gold</div>}
+                    {item.platinum_tickets_awarded > 0 && <div>+{item.platinum_tickets_awarded} Platinum</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </AppShell>

@@ -3,9 +3,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLang } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Eye, Trash2, Globe, Lock, Gift, Box, Copy, Download, ExternalLink, Loader2 } from 'lucide-react';
+import { Eye, Trash2, Globe, Lock, Copy, Download, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,18 +21,11 @@ interface Site {
   published_at: string | null;
   created_at: string;
 }
-interface InventoryItem {
-  id: string;
-  item_type: string;
-  item_label: string;
-  created_at: string;
-}
 
 const Inventory = () => {
   const { t, lang } = useLang();
   const { user } = useAuth();
   const [sites, setSites] = useState<Site[]>([]);
-  const [items, setItems] = useState<InventoryItem[]>([]);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -41,12 +33,8 @@ const Inventory = () => {
   const load = async () => {
     if (!user) return;
     setLoading(true);
-    const [s, i] = await Promise.all([
-      supabase.from('sites').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-      supabase.from('inventory').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-    ]);
-    if (s.data) setSites(s.data as unknown as Site[]);
-    if (i.data) setItems(i.data as InventoryItem[]);
+    const { data } = await supabase.from('sites').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+    if (data) setSites(data as unknown as Site[]);
     setLoading(false);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
@@ -85,6 +73,17 @@ const Inventory = () => {
     toast.success(lang === 'th' ? '📋 คัดลอกลิงก์แล้ว' : '📋 Link copied');
   };
 
+  const copyCode = async (s: Site) => {
+    try {
+      const html = renderHtml(s);
+      await navigator.clipboard.writeText(html);
+      toast.success(lang === 'th' ? '📋 คัดลอกโค้ด HTML แล้ว' : '📋 Copied merged HTML');
+    } catch (e) {
+      console.error(e);
+      toast.error(lang === 'th' ? 'คัดลอกไม่สำเร็จ' : 'Copy failed');
+    }
+  };
+
   const download = async (s: Site) => {
     setBusy(s.id);
     try {
@@ -104,7 +103,7 @@ const Inventory = () => {
   const renderSitesGrid = () => {
     if (loading) {
       return (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger-fade-up">
           {[0, 1, 2].map((i) => (
             <div key={i} className="glass rounded-2xl overflow-hidden">
               <Skeleton className="aspect-video w-full" />
@@ -122,15 +121,15 @@ const Inventory = () => {
       return <div className="glass rounded-2xl p-10 text-center text-muted-foreground">{t('inventory_empty_sites')}</div>;
     }
     return (
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger-fade-up">
         {sites.map((s) => (
-          <div key={s.id} className="glass rounded-2xl overflow-hidden flex flex-col group hover:border-primary/30 border border-transparent transition">
+          <div key={s.id} className="glass rounded-2xl overflow-hidden flex flex-col group hover:border-primary/30 border border-transparent transition hover-lift">
             <div className="relative aspect-video bg-white overflow-hidden">
               <iframe
                 srcDoc={renderHtml(s)}
                 title={s.title}
                 className="w-full h-full origin-top-left scale-[0.4] -translate-x-[30%] -translate-y-[30%] pointer-events-none"
-                sandbox=""
+                sandbox="allow-scripts allow-same-origin"
                 style={{ width: '250%', height: '250%' }}
               />
               {s.is_public && (
@@ -179,9 +178,14 @@ const Inventory = () => {
               )}
 
               <div className="grid grid-cols-2 gap-1.5 mt-1.5">
-                <Button size="sm" variant="outline" onClick={() => download(s)} disabled={busy === s.id}>
-                  <Download className="h-3.5 w-3.5 mr-1" /> ZIP
+                <Button size="sm" variant="outline" onClick={() => copyCode(s)}>
+                  <Copy className="h-3.5 w-3.5 mr-1" /> {t('project_copy_code')}
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => download(s)} disabled={busy === s.id}>
+                  <Download className="h-3.5 w-3.5 mr-1" /> {t('project_download')}
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 mt-1.5">
                 <Button size="sm" variant="outline" onClick={() => remove(s)} className="text-destructive hover:text-destructive">
                   <Trash2 className="h-3.5 w-3.5 mr-1" /> {t('project_delete')}
                 </Button>
@@ -201,34 +205,7 @@ const Inventory = () => {
           {lang === 'th' ? 'จัดการ เผยแพร่ ดาวน์โหลด และแชร์เว็บที่คุณสร้างด้วย AI' : 'Manage, publish, download and share your AI-generated sites'}
         </p>
 
-        <Tabs defaultValue="sites">
-          <TabsList className="glass">
-            <TabsTrigger value="sites" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-              <Box className="h-4 w-4 mr-2" /> {t('inventory_sites')}
-            </TabsTrigger>
-            <TabsTrigger value="rewards" className="data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground">
-              <Gift className="h-4 w-4 mr-2" /> {t('inventory_rewards')}
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="sites" className="mt-6">{renderSitesGrid()}</TabsContent>
-
-          <TabsContent value="rewards" className="mt-6">
-            {items.length === 0 ? (
-              <div className="glass rounded-2xl p-10 text-center text-muted-foreground">{t('inventory_empty_rewards')}</div>
-            ) : (
-              <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {items.map((i) => (
-                  <div key={i.id} className="glass rounded-xl p-4 text-center">
-                    <Gift className="h-7 w-7 text-warning mx-auto mb-2" />
-                    <div className="font-semibold text-sm">{i.item_label}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{new Date(i.created_at).toLocaleDateString()}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+        <div className="mt-6">{renderSitesGrid()}</div>
       </div>
 
       <Dialog open={!!previewHtml} onOpenChange={(v) => !v && setPreviewHtml(null)}>

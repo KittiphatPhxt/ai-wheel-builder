@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/functions-js';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLang } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Sparkles, ScanEye, Loader2, Save, Eye, Code2, Image as ImageIcon, Coins, Database, FileCode } from 'lucide-react';
 import { toast } from 'sonner';
 import { mergeFiles, type SiteFiles } from '@/lib/zip';
@@ -26,7 +28,7 @@ const SITE_TYPES: { id: SiteType; price: number; th: string; en: string }[] = [
 
 const Builder = () => {
   const { t, lang } = useLang();
-  const { profile, refreshProfile, user } = useAuth();
+  const { profile, refreshProfile, user, loading: authLoading } = useAuth();
   const [mode, setMode] = useState<'chat' | 'vision'>('chat');
   const [siteType, setSiteType] = useState<SiteType>('landing');
   const [dbEnabled, setDbEnabled] = useState(false);
@@ -38,6 +40,8 @@ const Builder = () => {
   const [files, setFiles] = useState<SiteFiles | null>(null);
   const [view, setView] = useState<'preview' | 'html' | 'css' | 'js'>('preview');
   const [title, setTitle] = useState('');
+  const [previewKey, setPreviewKey] = useState(0);
+  const [showAiError, setShowAiError] = useState(false);
 
   const cost = useMemo(() => {
     const base = SITE_TYPES.find((s) => s.id === siteType)?.price ?? 120;
@@ -45,7 +49,15 @@ const Builder = () => {
   }, [siteType, mode, dbEnabled]);
 
   const hasEnough = (profile?.points ?? 0) >= cost;
+  const inputReady =
+    mode === 'chat' ? prompt.trim().length > 0 : !!imageFile;
+  const canGenerate = hasEnough && inputReady && !generating;
   const mergedHtml = useMemo(() => (files ? mergeFiles(files) : ''), [files]);
+
+  // Show AI error popup on page load
+  useEffect(() => {
+    setShowAiError(true);
+  }, []);
 
   const handleImage = (file: File | undefined) => {
     if (!file) return;
@@ -58,14 +70,28 @@ const Builder = () => {
   };
 
   const generate = async () => {
-    if (!user || !profile) return;
+    if (!user || !profile || authLoading) return;
     if (!hasEnough) { toast.error(t('builder_insufficient')); return; }
     if (mode === 'chat' && !prompt.trim()) { toast.error(lang === 'th' ? 'กรุณาพิมพ์คำอธิบาย' : 'Please enter a description'); return; }
     if (mode === 'vision' && !imageFile) { toast.error(lang === 'th' ? 'กรุณาอัปโหลดภาพ' : 'Please upload an image'); return; }
 
+    const { error: authUserErr } = await supabase.auth.getUser();
+    if (authUserErr) {
+      toast.error(lang === 'th' ? 'เซสชันหมดอายุ — เข้าสู่ระบบใหม่' : 'Session expired — sign in again');
+      return;
+    }
+    const { data: sessWrap } = await supabase.auth.getSession();
+    if (!sessWrap.session?.access_token) {
+      toast.error(lang === 'th' ? 'เซสชันหมดอายุ — เข้าสู่ระบบใหม่' : 'Session expired — sign in again');
+      return;
+    }
+
+    const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
     setGenerating(true);
     setFiles(null);
-    setTitle(prompt.slice(0, 60) || (lang === 'th' ? 'เว็บไซต์ใหม่' : 'New site'));
+    const projectTitle =
+      title.trim() || prompt.slice(0, 60) || (lang === 'th' ? 'เว็บไซต์ใหม่' : 'New site');
 
     try {
       let imageBase64: string | undefined;
@@ -78,42 +104,159 @@ const Builder = () => {
         });
       }
 
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/build-site`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 90_000);
+      const invokeOnce = async () => {
+        const { data: s } = await supabase.auth.getSession();
+        const token = s.session?.access_token;
+        if (!token) {
+          return { data: null, error: new FunctionsHttpError({ status: 401 }) };
+        }
+        return supabase.functions.invoke('build-site', {
+          body: { mode, prompt, imageBase64, lang, siteType, dbEnabled, dbNote },
+          timeout: 90_000,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            apikey: publishableKey,
+          },
+        });
+      };
 
-      const resp = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({ mode, prompt, imageBase64, lang, siteType, dbEnabled, dbNote }),
-      }).finally(() => clearTimeout(timeout));
-
-      if (resp.status === 402) { toast.error(lang === 'th' ? 'เครดิต AI หมด กรุณาเติม' : 'AI credits exhausted. Top up.'); setGenerating(false); return; }
-      if (resp.status === 429) { toast.error(lang === 'th' ? 'ใช้งานบ่อยเกินไป โปรดลองใหม่' : 'Rate limited. Try again shortly.'); setGenerating(false); return; }
-      if (!resp.ok) { toast.error(`Failed (${resp.status})`); setGenerating(false); return; }
-
-      const data = await resp.json();
-      const f: SiteFiles | undefined = data?.files;
-      if (!f || !f['index.html']) {
-        toast.error(lang === 'th' ? 'AI ตอบกลับไม่ถูกต้อง — ใช้เทมเพลตสำรอง' : 'Invalid AI response — using fallback template');
+      let { data: aiData, error: fnError } = await invokeOnce();
+      if (fnError instanceof FunctionsHttpError && fnError.context?.status === 401) {
+        await supabase.auth.refreshSession();
+        const retry = await invokeOnce();
+        aiData = retry.data;
+        fnError = retry.error;
       }
-      setFiles({
-        'index.html': f?.['index.html'] ?? '<!DOCTYPE html><html><body><h1>Fallback</h1></body></html>',
-        'styles.css': f?.['styles.css'] ?? '',
-        'script.js': f?.['script.js'] ?? '',
+
+      if (fnError) {
+        if (fnError instanceof FunctionsHttpError) {
+          const status = fnError.context?.status ?? 0;
+          let serverDetail = '';
+          try {
+            const body = await fnError.context.clone().json() as {
+              message?: string;
+              error?: string;
+            };
+            serverDetail =
+              body?.message ||
+              (body?.error && body.error !== 'build_site_failed' ? body.error : '') ||
+              '';
+          } catch {
+            /* ignore */
+          }
+          if (status === 402) {
+            toast.error(lang === 'th' ? 'เครดิต AI หมด กรุณาเติม' : 'AI credits exhausted. Top up.');
+            return;
+          }
+          if (status === 429) {
+            toast.error(lang === 'th' ? 'ใช้งานบ่อยเกินไป โปรดลองใหม่' : 'Rate limited. Try again shortly.');
+            return;
+          }
+          if (status === 401) {
+            toast.error(lang === 'th' ? 'เข้าสู่ระบบใหม่แล้วลองอีกครั้ง' : 'Please sign in again and retry');
+            return;
+          }
+          if (status >= 500) {
+            setShowAiError(true);
+            return;
+          }
+        }
+        if (fnError instanceof FunctionsFetchError) {
+          toast.error(lang === 'th' ? 'เครือข่ายมีปัญหา — ลองใหม่' : 'Network error — try again');
+          return;
+        }
+        toast.error(fnError.message || (lang === 'th' ? 'คำขอล้มเหลว' : 'Request failed'));
+        return;
+      }
+
+      const payload = aiData as {
+        files?: SiteFiles;
+        fallback?: boolean;
+        error?: string;
+        message?: string;
+      } | null;
+
+      if (payload?.error && !String(payload?.files?.['index.html'] ?? '').trim()) {
+        setShowAiError(true);
+        return;
+      }
+
+      const f: SiteFiles | undefined = payload?.files;
+      if (!f || !String(f['index.html'] ?? '').trim()) {
+        toast.error(
+          lang === 'th'
+            ? 'ไม่ได้รับไฟล์เว็บจาก AI — ลองใหม่'
+            : 'No site files from AI — try again',
+        );
+        return;
+      }
+
+      const nextFiles: SiteFiles = {
+        'index.html': f['index.html'],
+        'styles.css': f['styles.css'] ?? '',
+        'script.js': f['script.js'] ?? '',
+      };
+      setFiles(nextFiles);
+      setPreviewKey((k) => k + 1);
+      const usedAiFallback = !!payload?.fallback;
+
+      const merged = mergeFiles(nextFiles);
+
+      const { data: deductData, error: deductErr } = await supabase.rpc('deduct_builder_points', {
+        p_amount: cost,
       });
-      if (data?.fallback) {
-        toast.warning(lang === 'th' ? 'AI ใช้เทมเพลตสำรอง — ลองอีกครั้ง' : 'AI returned fallback — please retry');
+      if (!deductErr) {
+        const d = deductData as { ok?: boolean; error?: string } | null;
+        if (!d?.ok) {
+          toast.error(t('builder_insufficient'));
+          return;
+        }
+      } else {
+        const { data: row } = await supabase.from('profiles').select('points').eq('id', user.id).single();
+        if (!row || row.points < cost) {
+          toast.error(t('builder_insufficient'));
+          return;
+        }
+        const { data: updated, error: upErr } = await supabase
+          .from('profiles')
+          .update({ points: row.points - cost })
+          .eq('id', user.id)
+          .eq('points', row.points)
+          .select('id')
+          .maybeSingle();
+        if (upErr || !updated) {
+          toast.error(lang === 'th' ? 'แต้มเปลี่ยนแล้ว ลองใหม่' : 'Balance changed — try again');
+          await refreshProfile();
+          return;
+        }
       }
 
-      // Deduct points
-      await supabase.from('profiles').update({ points: profile.points - cost }).eq('id', user.id);
+      const { error: insertErr } = await supabase.from('sites').insert({
+        user_id: user.id,
+        title: projectTitle,
+        description: prompt.slice(0, 200),
+        html: merged,
+        files: nextFiles as unknown as Record<string, string>,
+        mode,
+      });
+      if (insertErr) {
+        console.error(insertErr);
+        toast.error(
+          lang === 'th'
+            ? 'สร้างแล้ว แต่บันทึกโปรเจกต์ไม่สำเร็จ — กดบันทึกด้านขวา'
+            : 'Generated, but save failed — use Save on the right',
+        );
+      } else if (usedAiFallback) {
+        toast.warning(
+          lang === 'th'
+            ? 'บันทึกแล้ว แต่ได้เทมเพลตสำรอง — AI ไม่ส่งโครงสร้างไฟล์ครบ ลองสร้างอีกครั้ง'
+            : 'Saved with placeholder — AI did not return full site files. Try generating again.',
+        );
+      } else {
+        toast.success(lang === 'th' ? '✨ สร้างและบันทึกใน My Projects แล้ว!' : '✨ Saved to My Projects!');
+      }
+
       await refreshProfile();
-      toast.success(lang === 'th' ? '✨ สร้างเสร็จแล้ว!' : '✨ Generation complete!');
     } catch (err) {
       console.error(err);
       const msg = err instanceof Error && err.name === 'AbortError'
@@ -129,7 +272,7 @@ const Builder = () => {
     if (!user || !files) return;
     const { error } = await supabase.from('sites').insert({
       user_id: user.id,
-      title: title || (lang === 'th' ? 'เว็บไซต์ใหม่' : 'New site'),
+      title: title.trim() || (lang === 'th' ? 'เว็บไซต์ใหม่' : 'New site'),
       description: prompt.slice(0, 200),
       html: mergedHtml,
       files: files as unknown as Record<string, string>,
@@ -138,6 +281,21 @@ const Builder = () => {
     if (error) toast.error(error.message);
     else toast.success(lang === 'th' ? '💾 บันทึกใน My Projects แล้ว' : '💾 Saved to My Projects');
   };
+
+  if (authLoading || (user && !profile)) {
+    return (
+      <AppShell>
+        <div className="container py-24 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <p className="text-sm">{lang === 'th' ? 'กำลังโหลดโปรไฟล์...' : 'Loading your profile...'}</p>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!user || !profile) {
+    return null;
+  }
 
   return (
     <AppShell>
@@ -158,7 +316,7 @@ const Builder = () => {
             </TabsTrigger>
           </TabsList>
 
-          <div className="grid lg:grid-cols-2 gap-6">
+          <div className="grid lg:grid-cols-2 gap-6 stagger-fade-up">
             {/* Input panel */}
             <div className="glass-strong rounded-2xl p-6 space-y-4">
               {/* Site type selector */}
@@ -166,13 +324,13 @@ const Builder = () => {
                 <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
                   {lang === 'th' ? 'ประเภทเว็บไซต์' : 'Website Type'}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2 stagger-fade-up">
                   {SITE_TYPES.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => setSiteType(s.id)}
-                      className={`text-left p-3 rounded-xl border transition ${
+                      className={`hover-lift text-left p-3 rounded-xl border transition ${
                         siteType === s.id
                           ? 'border-primary/50 bg-primary/10'
                           : 'border-white/10 hover:border-white/20 hover:bg-white/5'
@@ -213,6 +371,19 @@ const Builder = () => {
                 />
               )}
 
+              <div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
+                  {lang === 'th' ? 'ชื่อโปรเจกต์' : 'Project name'}
+                </div>
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={lang === 'th' ? 'จะใช้เป็นชื่อใน My Projects' : 'Shown in My Projects'}
+                  maxLength={120}
+                  className="text-sm"
+                />
+              </div>
+
               <TabsContent value="chat" className="m-0 space-y-2">
                 <Textarea
                   value={prompt}
@@ -252,13 +423,15 @@ const Builder = () => {
 
               <Button
                 onClick={generate}
-                disabled={generating || !hasEnough}
+                disabled={!canGenerate}
                 className="w-full bg-gradient-hero text-primary-foreground border-0 h-12 text-base"
               >
                 {generating ? (
                   <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t('builder_generating')}</>
                 ) : !hasEnough ? (
                   t('builder_insufficient')
+                ) : !inputReady ? (
+                  lang === 'th' ? 'กรอกข้อมูลให้ครบ' : 'Fill in required fields'
                 ) : (
                   <><Sparkles className="h-4 w-4 mr-2" /> {t('builder_generate')} ({cost} {t('points')})</>
                 )}
@@ -266,7 +439,7 @@ const Builder = () => {
             </div>
 
             {/* Output panel */}
-            <div className="glass-strong rounded-2xl overflow-hidden flex flex-col min-h-[600px]">
+            <div className="glass-strong rounded-2xl overflow-hidden flex flex-col min-h-[600px] hover-lift">
               <div className="flex items-center justify-between p-3 border-b border-white/10 gap-2 flex-wrap">
                 <Tabs value={view} onValueChange={(v) => setView(v as typeof view)} className="flex-1 min-w-0">
                   <TabsList className="glass h-8">
@@ -299,10 +472,11 @@ const Builder = () => {
                 )}
                 {files && view === 'preview' && (
                   <iframe
+                    key={previewKey}
                     srcDoc={mergedHtml}
                     title="preview"
                     className="w-full h-full min-h-[600px] bg-white"
-                    sandbox="allow-scripts allow-forms allow-popups"
+                    sandbox="allow-scripts allow-forms allow-popups allow-downloads"
                   />
                 )}
                 {files && view === 'html' && (
@@ -319,6 +493,34 @@ const Builder = () => {
           </div>
         </Tabs>
       </div>
+
+      <AlertDialog open={showAiError} onOpenChange={setShowAiError}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-warning" />
+              {lang === 'th' ? 'บริการ AI ชั่วคราวไม่พร้อมใช้งาน' : 'AI Service Temporarily Unavailable'}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                {lang === 'th'
+                  ? 'ขณะนี้บริการสร้างเว็บไซต์ด้วย AI อยู่ในช่วงทดสอบและปรับปรุง ไม่สามารถใช้งานได้ชั่วคราว'
+                  : 'The AI website generation service is currently in testing and maintenance mode, temporarily unavailable.'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {lang === 'th'
+                  ? 'เรากำลังพัฒนาบริการให้ดีขึ้น โปรดติดตามข่าวสารและลองใหม่อีกครั้งในภายหลัง'
+                  : 'We are improving the service. Please follow our updates and try again later.'}
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setShowAiError(false)}>
+              {lang === 'th' ? 'เข้าใจแล้ว' : 'Understood'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 };

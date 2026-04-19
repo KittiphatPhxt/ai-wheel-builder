@@ -26,7 +26,7 @@ const Guide = () => {
 
         <div className="space-y-6">
           {steps.map((s, i) => (
-            <div key={i} className="glass-strong rounded-3xl p-6 md:p-8 flex flex-col md:flex-row items-start gap-6 animate-fade-up" style={{ animationDelay: `${i * 100}ms` }}>
+            <div key={i} className="glass-strong rounded-3xl p-6 md:p-8 flex flex-col md:flex-row items-start gap-6 animate-fade-up hover-lift" style={{ animationDelay: `${i * 100}ms` }}>
               {/* Illustrated step number + icon */}
               <div className="shrink-0 relative">
                 <div className={`h-24 w-24 rounded-2xl bg-gradient-to-br ${s.grad} flex items-center justify-center shadow-2xl`}>

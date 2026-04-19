@@ -55,7 +55,7 @@ const ViewSite = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground animate-page-enter">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
@@ -63,7 +63,7 @@ const ViewSite = () => {
 
   if (error || !site) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-8 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-8 text-center animate-page-enter">
         <Sparkles className="h-10 w-10 text-primary mb-4" />
         <h1 className="font-display text-2xl font-bold">
           {error === 'private' ? 'This site is private' : 'Site not found'}
@@ -79,7 +79,7 @@ const ViewSite = () => {
   }
 
   return (
-    <div className="fixed inset-0 bg-white">
+    <div className="fixed inset-0 bg-white animate-page-enter">
       <iframe
         key={iframeKey}
         title={site.title}

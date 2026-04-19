@@ -28,13 +28,13 @@ export function WinnersTicker() {
 
     const channel = supabase
       .channel('winners-feed')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'winners_feed' }, (payload) => {
-        setWinners((prev) => [payload.new as Winner, ...prev].slice(0, 15));
-      })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'winners_feed' }, () => {
-        // Admin reset: clear UI instantly
-        setWinners([]);
-      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'winners_feed' },
+        () => {
+          load();
+        },
+      )
       .subscribe();
 
     return () => {
@@ -53,13 +53,13 @@ export function WinnersTicker() {
 
   return (
     <div className="border-y border-white/10 bg-card/40 backdrop-blur overflow-hidden">
-      <div className="container flex items-center gap-4 py-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-warning shrink-0">
-          <Trophy className="h-3.5 w-3.5" />
+      <div className="container flex items-center gap-5 py-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-warning shrink-0">
+          <Trophy className="h-4 w-4" />
           LIVE
         </div>
         <div className="flex-1 overflow-hidden relative">
-          <div className="ticker-track flex gap-8 whitespace-nowrap text-sm">
+          <div className="ticker-track flex gap-8 whitespace-nowrap text-base">
             {items.map((w, i) => (
               <span key={`${w.id}-${i}`} className="flex items-center gap-2">
                 <span className="font-semibold">{w.display_name}</span>

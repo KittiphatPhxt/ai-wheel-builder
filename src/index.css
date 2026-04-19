@@ -168,6 +168,23 @@
   .ticker-track {
     animation: ticker 40s linear infinite;
   }
+  .announcement-track {
+    animation: announcement-ticker 30s linear infinite;
+    gap: 2rem;
+  }
+}
+
+.announcement-item {
+  display: inline-flex;
+}
+
+.announcement-track {
+  white-space: nowrap;
+}
+
+@keyframes announcement-ticker {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
 }
 
 @layer utilities {
@@ -185,6 +202,58 @@
   .delay-200 { animation-delay: 0.2s; }
   .delay-300 { animation-delay: 0.3s; }
   .delay-500 { animation-delay: 0.5s; }
+
+  /** Full page content — re-triggers on route change when parent has key={pathname} */
+  .animate-page-enter {
+    animation: page-enter 0.55s var(--ease-out-expo) both;
+  }
+
+  /** Staggered children (grids, lists) — pair with motion-reduce below */
+  .stagger-fade-up > * {
+    animation: fade-up 0.52s var(--ease-out-expo) both;
+  }
+  .stagger-fade-up > *:nth-child(1) { animation-delay: 0.04s; }
+  .stagger-fade-up > *:nth-child(2) { animation-delay: 0.08s; }
+  .stagger-fade-up > *:nth-child(3) { animation-delay: 0.12s; }
+  .stagger-fade-up > *:nth-child(4) { animation-delay: 0.16s; }
+  .stagger-fade-up > *:nth-child(5) { animation-delay: 0.2s; }
+  .stagger-fade-up > *:nth-child(6) { animation-delay: 0.24s; }
+  .stagger-fade-up > *:nth-child(7) { animation-delay: 0.28s; }
+  .stagger-fade-up > *:nth-child(8) { animation-delay: 0.32s; }
+  .stagger-fade-up > *:nth-child(9) { animation-delay: 0.36s; }
+  .stagger-fade-up > *:nth-child(10) { animation-delay: 0.4s; }
+  .stagger-fade-up > *:nth-child(11) { animation-delay: 0.44s; }
+  .stagger-fade-up > *:nth-child(12) { animation-delay: 0.48s; }
+  .stagger-fade-up > *:nth-child(13),
+  .stagger-fade-up > *:nth-child(14),
+  .stagger-fade-up > *:nth-child(15),
+  .stagger-fade-up > *:nth-child(16) { animation-delay: 0.52s; }
+
+  /** Cards: gentle lift on hover */
+  .hover-lift {
+    @apply transition-all duration-300 ease-out;
+  }
+  .hover-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-elevated);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .stagger-fade-up > * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .hover-lift {
+    transition: none !important;
+  }
+  .hover-lift:hover {
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 @keyframes float {
@@ -211,9 +280,27 @@
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes fade-in-soft {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes ticker {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
 }
 @keyframes spin-wheel {
   from { transform: rotate(0deg); }
