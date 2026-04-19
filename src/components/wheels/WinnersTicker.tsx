@@ -31,6 +31,10 @@ export function WinnersTicker() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'winners_feed' }, (payload) => {
         setWinners((prev) => [payload.new as Winner, ...prev].slice(0, 15));
       })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'winners_feed' }, () => {
+        // Admin reset: clear UI instantly
+        setWinners([]);
+      })
       .subscribe();
 
     return () => {

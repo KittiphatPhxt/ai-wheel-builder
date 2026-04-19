@@ -9,13 +9,14 @@ import { Eye, Trash2, Globe, Lock, Gift, Box, Copy, Download, ExternalLink, Load
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { downloadSiteZip } from '@/lib/zip';
+import { downloadSiteZip, mergeFiles, type SiteFiles } from '@/lib/zip';
 
 interface Site {
   id: string;
   title: string;
   description: string | null;
   html: string;
+  files: SiteFiles | null;
   mode: 'chat' | 'vision';
   is_public: boolean;
   published_at: string | null;
@@ -44,7 +45,7 @@ const Inventory = () => {
       supabase.from('sites').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       supabase.from('inventory').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
     ]);
-    if (s.data) setSites(s.data as Site[]);
+    if (s.data) setSites(s.data as unknown as Site[]);
     if (i.data) setItems(i.data as InventoryItem[]);
     setLoading(false);
   };
@@ -87,7 +88,8 @@ const Inventory = () => {
   const download = async (s: Site) => {
     setBusy(s.id);
     try {
-      await downloadSiteZip(s.title, s.html);
+      // Prefer split files when available; fall back to legacy single-html sites
+      await downloadSiteZip(s.title, s.files ?? s.html);
       toast.success(lang === 'th' ? '⬇️ กำลังดาวน์โหลด ZIP' : '⬇️ Downloading ZIP');
     } catch (e) {
       console.error(e);
@@ -95,6 +97,9 @@ const Inventory = () => {
     }
     setBusy(null);
   };
+
+  // Render-ready HTML for previews (merges split files when present, else legacy html)
+  const renderHtml = (s: Site) => (s.files ? mergeFiles(s.files) : s.html);
 
   const renderSitesGrid = () => {
     if (loading) {
@@ -122,7 +127,7 @@ const Inventory = () => {
           <div key={s.id} className="glass rounded-2xl overflow-hidden flex flex-col group hover:border-primary/30 border border-transparent transition">
             <div className="relative aspect-video bg-white overflow-hidden">
               <iframe
-                srcDoc={s.html}
+                srcDoc={renderHtml(s)}
                 title={s.title}
                 className="w-full h-full origin-top-left scale-[0.4] -translate-x-[30%] -translate-y-[30%] pointer-events-none"
                 sandbox=""
@@ -143,7 +148,7 @@ const Inventory = () => {
               <p className="text-xs text-muted-foreground line-clamp-2 mt-1 flex-1">{s.description}</p>
 
               <div className="grid grid-cols-2 gap-1.5 mt-3">
-                <Button size="sm" variant="outline" onClick={() => setPreviewHtml(s.html)}>
+                <Button size="sm" variant="outline" onClick={() => setPreviewHtml(renderHtml(s))}>
                   <Eye className="h-3.5 w-3.5 mr-1" /> {t('builder_preview')}
                 </Button>
                 <Button
