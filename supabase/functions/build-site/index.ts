@@ -101,8 +101,8 @@ If the user's request is short or lacks detail (e.g., "coffee shop"), you MUST e
 ${categoryDetails}
 
 CRITICAL REQUIREMENTS:
-1. FUNCTIONALITY (MANDATORY JAVASCRIPT): It MUST NOT be a static demo. EVERY SINGLE BUTTON and link MUST have an interactive behavior written in script.js. IF YOU USE <form>, YOU MUST use e.preventDefault() in script.js to stop page reloads. DO NOT LEAVE DEAD BUTTONS.
-2. RESPONSIVENESS: Perfectly responsive. Use Tailwind mobile-first classes (sm:, md:, lg:). Include a working mobile hamburger menu. Modals/Popups MUST be perfectly centered using 'fixed inset-0 flex items-center justify-center z-50' with a dark overlay ('bg-black/50').
+1. FUNCTIONALITY (MANDATORY JAVASCRIPT): It MUST NOT be a static demo. EVERY SINGLE BUTTON, link, and the hamburger menu MUST have an interactive behavior written in script.js. You MUST write Javascript to toggle the mobile menu visibility when the hamburger icon is clicked. IF YOU USE <form>, YOU MUST use e.preventDefault() in script.js to stop page reloads. DO NOT LEAVE ANY DEAD BUTTONS.
+2. RESPONSIVENESS: Perfectly responsive on all devices. Use Tailwind mobile-first classes (sm:, md:, lg:). The mobile hamburger menu MUST be functional and correctly hidden/shown using Javascript. Modals/Popups MUST be perfectly centered using 'fixed inset-0 flex items-center justify-center z-50' with a dark overlay ('bg-black/50').
 3. DESIGN: Add animations, gradients, glassmorphism. Use icons (lucide or svg). Make it visually stunning. DO NOT make buttons expand drastically on click. Ensure code blocks use overflow-x-auto.
 4. PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
 ${langInstruction}${dbInstructions}${styleInstruction}
@@ -156,13 +156,14 @@ If the user's request is short (e.g., "coffee shop"), you MUST act as a creative
 ${categoryDetails}
 
 CRITICAL FUNCTIONALITY (NO FAKE DEMOS):
-- MANDATORY JAVASCRIPT: EVERY SINGLE BUTTON and link MUST have interactive behaviors (modals, alerts, state changes, smooth scroll) implemented in script.js. Do not leave any dead buttons.
+- MANDATORY JAVASCRIPT: EVERY SINGLE BUTTON, link, and the hamburger menu MUST have interactive behaviors (modals, alerts, state changes, smooth scroll, toggling mobile menu) implemented in script.js. Do not leave any dead buttons.
+- HAMBURGER MENU: You MUST write the Javascript to toggle the visibility of the mobile menu when the hamburger icon is clicked.
 - FORM HANDLING: If you use <form> tags, you MUST attach submit event listeners in script.js and call \`event.preventDefault()\` to stop page reloads, then update the UI (e.g. close modal, show success).
-- DO NOT just make it look good; make it FEEL like a working application/site. YOU MUST WRITE THE JAVASCRIPT TO MAKE BUTTONS WORK.
+- DO NOT just make it look good; make it FEEL like a working application/site. YOU MUST WRITE THE JAVASCRIPT TO MAKE ALL BUTTONS WORK.
 
 FLAWLESS RESPONSIVENESS & LAYOUT:
-- Mobile-first approach using Tailwind.
-- Implement a working mobile hamburger menu.
+- Mobile-first approach using Tailwind. Ensure the site looks perfect on all screen sizes.
+- Implement a fully functional mobile hamburger menu that opens and closes correctly on smaller screens.
 - Flex/Grid layouts MUST stack gracefully on mobile.
 - MODALS & POPUPS: MUST be perfectly centered on screen. You MUST wrap modals in a 'fixed inset-0 flex items-center justify-center z-[9999] bg-black/60 backdrop-blur-sm' container. The modal card inside MUST have 'relative w-full max-w-md mx-4 z-10'.
 
