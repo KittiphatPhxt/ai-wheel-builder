@@ -74,8 +74,9 @@ function fastOptimizePrompt(prompt: string, siteType: string, dbEnabled: boolean
     dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
 - IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
 - AUTHENTICATION: You MUST write the Javascript code in script.js to make the Login/Register forms actually work. If the user clicks Login, it MUST save to localStorage and show a logged-in state in the UI.
+- DEMO CREDENTIALS: You MUST display a "Demo Login" hint visibly on the UI near the login form (e.g., Email: admin@demo.com, Pass: admin123) AND in the Developer API Guide so the user knows exactly what to type.
 - CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\` using Javascript.
-- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend (like Supabase, Firebase, or Node.js REST APIs).
+- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets (wrapped in overflow-x-auto to prevent layout breaks) and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend.
 ${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
   }
 
@@ -100,9 +101,9 @@ If the user's request is short or lacks detail (e.g., "coffee shop"), you MUST e
 ${categoryDetails}
 
 CRITICAL REQUIREMENTS:
-1. FUNCTIONALITY (MANDATORY JAVASCRIPT): It MUST NOT be a static demo. EVERY SINGLE BUTTON and link MUST have an interactive behavior written in script.js (e.g., open a modal, show an alert, simulate a loading state). DO NOT LEAVE DEAD BUTTONS.
+1. FUNCTIONALITY (MANDATORY JAVASCRIPT): It MUST NOT be a static demo. EVERY SINGLE BUTTON and link MUST have an interactive behavior written in script.js. IF YOU USE <form>, YOU MUST use e.preventDefault() in script.js to stop page reloads. DO NOT LEAVE DEAD BUTTONS.
 2. RESPONSIVENESS: Perfectly responsive. Use Tailwind mobile-first classes (sm:, md:, lg:). Include a working mobile hamburger menu. Modals/Popups MUST be perfectly centered using 'fixed inset-0 flex items-center justify-center z-50' with a dark overlay ('bg-black/50').
-3. DESIGN: Add animations, gradients, glassmorphism. Use icons (lucide or svg). Make it visually stunning.
+3. DESIGN: Add animations, gradients, glassmorphism. Use icons (lucide or svg). Make it visually stunning. DO NOT make buttons expand drastically on click. Ensure code blocks use overflow-x-auto.
 4. PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
 ${langInstruction}${dbInstructions}${styleInstruction}
 
@@ -128,8 +129,9 @@ function proPrompt(prompt: string, siteType: string, dbEnabled: boolean, dbNote:
     dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
 - IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
 - AUTHENTICATION: You MUST write the Javascript code in script.js to make the Login/Register forms actually work. If the user clicks Login, it MUST save to localStorage and show a logged-in state in the UI.
+- DEMO CREDENTIALS: You MUST display a "Demo Login" hint visibly on the UI near the login form (e.g., Email: admin@demo.com, Pass: admin123) AND in the Developer API Guide so the user knows exactly what to type.
 - CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\` using Javascript.
-- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend (like Supabase, Firebase, or Node.js REST APIs).
+- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets (wrapped in overflow-x-auto to prevent layout breaks) and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend.
 ${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
   }
 
@@ -155,7 +157,7 @@ ${categoryDetails}
 
 CRITICAL FUNCTIONALITY (NO FAKE DEMOS):
 - MANDATORY JAVASCRIPT: EVERY SINGLE BUTTON and link MUST have interactive behaviors (modals, alerts, state changes, smooth scroll) implemented in script.js. Do not leave any dead buttons.
-- Forms MUST have JavaScript validation and simulated submit success states.
+- FORM HANDLING: If you use <form> tags, you MUST attach submit event listeners in script.js and call \`event.preventDefault()\` to stop page reloads, then update the UI (e.g. close modal, show success).
 - DO NOT just make it look good; make it FEEL like a working application/site. YOU MUST WRITE THE JAVASCRIPT TO MAKE BUTTONS WORK.
 
 FLAWLESS RESPONSIVENESS & LAYOUT:
@@ -169,7 +171,7 @@ PREMIUM UX/UI:
 - Floating elements + blur + glow.
 - Smooth animations (hover, scroll reveal).
 - Icon system (SVG or Lucide via CDN).
-- Fancy buttons (gradient + shadow + hover scale).
+- Fancy buttons (gradient + shadow + subtle hover effect). DO NOT make buttons expand drastically on click.
 ${langInstruction}${dbInstructions}${styleInstruction}
 
 TECH:
