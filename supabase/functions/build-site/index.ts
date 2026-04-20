@@ -73,8 +73,8 @@ function fastOptimizePrompt(prompt: string, siteType: string, dbEnabled: boolean
   if (dbEnabled) {
     dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
 - IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
-- AUTHENTICATION: Implement a working Login/Register mock flow.
-- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\`.
+- AUTHENTICATION: You MUST write the Javascript code in script.js to make the Login/Register forms actually work. If the user clicks Login, it MUST save to localStorage and show a logged-in state in the UI.
+- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\` using Javascript.
 - DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend (like Supabase, Firebase, or Node.js REST APIs).
 ${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
   }
@@ -100,7 +100,7 @@ If the user's request is short or lacks detail (e.g., "coffee shop"), you MUST e
 ${categoryDetails}
 
 CRITICAL REQUIREMENTS:
-1. FUNCTIONALITY: It MUST NOT be a static demo. Buttons must work. Forms must simulate submission. Navigation must function.
+1. FUNCTIONALITY (MANDATORY JAVASCRIPT): It MUST NOT be a static demo. EVERY SINGLE BUTTON and link MUST have an interactive behavior written in script.js (e.g., open a modal, show an alert, simulate a loading state). DO NOT LEAVE DEAD BUTTONS.
 2. RESPONSIVENESS: Perfectly responsive. Use Tailwind mobile-first classes (sm:, md:, lg:). Include a working mobile hamburger menu. Modals/Popups MUST be perfectly centered using 'fixed inset-0 flex items-center justify-center z-50' with a dark overlay ('bg-black/50').
 3. DESIGN: Add animations, gradients, glassmorphism. Use icons (lucide or svg). Make it visually stunning.
 4. PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
@@ -127,8 +127,8 @@ function proPrompt(prompt: string, siteType: string, dbEnabled: boolean, dbNote:
   if (dbEnabled) {
     dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
 - IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
-- AUTHENTICATION: Implement a working Login/Register mock flow.
-- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\`.
+- AUTHENTICATION: You MUST write the Javascript code in script.js to make the Login/Register forms actually work. If the user clicks Login, it MUST save to localStorage and show a logged-in state in the UI.
+- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\` using Javascript.
 - DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend (like Supabase, Firebase, or Node.js REST APIs).
 ${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
   }
@@ -154,9 +154,9 @@ If the user's request is short (e.g., "coffee shop"), you MUST act as a creative
 ${categoryDetails}
 
 CRITICAL FUNCTIONALITY (NO FAKE DEMOS):
-- ALL buttons and links must have interactive behaviors (modals, alerts, state changes, smooth scroll).
+- MANDATORY JAVASCRIPT: EVERY SINGLE BUTTON and link MUST have interactive behaviors (modals, alerts, state changes, smooth scroll) implemented in script.js. Do not leave any dead buttons.
 - Forms MUST have JavaScript validation and simulated submit success states.
-- DO NOT just make it look good; make it FEEL like a working application/site.
+- DO NOT just make it look good; make it FEEL like a working application/site. YOU MUST WRITE THE JAVASCRIPT TO MAKE BUTTONS WORK.
 
 FLAWLESS RESPONSIVENESS & LAYOUT:
 - Mobile-first approach using Tailwind.
