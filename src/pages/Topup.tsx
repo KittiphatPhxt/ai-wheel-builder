@@ -4,8 +4,8 @@ import { useLang } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Wallet, Loader2, Upload, CheckCircle2, AlertTriangle, Sparkles, Crown, ShieldCheck, Zap, Clock } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Wallet, Loader2, Upload, CheckCircle2, Sparkles, Crown, ShieldCheck, Zap, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import generatePromptPay from 'promptpay-qr';
 import QRCode from 'qrcode';
@@ -87,7 +87,11 @@ const Topup = () => {
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [history, setHistory] = useState<TopupRow[]>([]);
-  const [showAiError, setShowAiError] = useState(false);
+  const [showBetaAlert, setShowBetaAlert] = useState(false);
+
+  useEffect(() => {
+    setShowBetaAlert(true);
+  }, []);
 
   const loadHistory = useCallback(async () => {
     if (!user) return;
@@ -106,10 +110,7 @@ const Topup = () => {
     loadHistory();
   }, [loadHistory]);
 
-  // Show AI error popup on page load
-  useEffect(() => {
-    setShowAiError(true);
-  }, []);
+
 
   const fireWinConfetti = () => {
     const fire = (origin: { x: number; y: number }) =>
@@ -158,8 +159,12 @@ const Topup = () => {
       if (error) {
         // Check if it's an AI server error
         const isAiError = error.message?.includes('AI') || error.message?.includes('Rate limited') || error.message?.includes('Credits exhausted') || error.message?.includes('verify failed');
-        if (isAiError) {
-          setShowAiError(true);
+        const isRateLimited = error.message?.includes('Rate limited') || error.status === 429;
+
+        if (isRateLimited) {
+          toast.error(t('topup_rate_limited'));
+        } else if (isAiError) {
+          toast.error(lang === 'th' ? 'การตรวจสอบสลิปมีข้อผิดพลาด — ลองใหม่' : 'Slip verification failed — try again');
         } else {
           toast.error(error.message || (lang === 'th' ? 'ตรวจสลิปไม่สำเร็จ' : 'Verification failed'));
         }
@@ -363,7 +368,7 @@ const Topup = () => {
                 <span>{lang === 'th' ? 'อัปโหลดสลิปจริงเท่านั้น — สลิปซ้ำจะถูกตรวจจับและปฏิเสธทันที' : 'Real slips only — duplicates are detected and rejected.'}</span>
               </div>
               <div className="flex items-start gap-2">
-                <AlertTriangle className="h-3.5 w-3.5 text-warning mt-0.5 shrink-0" />
+                <Zap className="h-3.5 w-3.5 text-warning mt-0.5 shrink-0" />
                 <span>{lang === 'th' ? 'การโอนปลอมหรือสลิปปลอม → แบนถาวร ไม่คืนเงิน' : 'Fake transfers / fake slips → permanent ban, no refund.'}</span>
               </div>
             </div>
@@ -398,33 +403,37 @@ const Topup = () => {
         )}
       </div>
 
-      <AlertDialog open={showAiError} onOpenChange={setShowAiError}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-warning" />
-              {lang === 'th' ? 'บริการตรวจสอบสลิปชั่วคราวไม่พร้อมใช้งาน' : 'Slip Verification Service Temporarily Unavailable'}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
+      {/* Beta Warning Dialog */}
+      <Dialog open={showBetaAlert} onOpenChange={setShowBetaAlert}>
+        <DialogContent className="glass-strong border-warning/20">
+          <DialogHeader>
+            <DialogTitle className="text-xl flex items-center gap-2 text-warning">
+              <ShieldCheck className="h-5 w-5" />
+              {lang === "th" ? "ระบบเติมเงินช่วงเบต้า (Beta) 🛡️" : "Top-up System in Beta 🛡️"}
+            </DialogTitle>
+            <DialogDescription className="text-foreground/80 pt-2 space-y-2">
               <p>
-                {lang === 'th'
-                  ? 'ขณะนี้บริการตรวจสอบสลิปด้วย AI อยู่ในช่วงทดสอบและปรับปรุง ไม่สามารถใช้งานได้ชั่วคราว'
-                  : 'The AI slip verification service is currently in testing and maintenance mode, temporarily unavailable.'}
+                {lang === "th" 
+                  ? "ระบบเติมเงินและตรวจสอบสลิปด้วย AI กำลังอยู่ในช่วงพัฒนาและทดสอบประสิทธิภาพ อาจมีความล่าช้าในการตรวจสอบสลิปในบางช่วงเวลา" 
+                  : "The top-up and AI slip verification system is in active development. You might experience occasional delays in verification."}
               </p>
-              <p className="text-sm text-muted-foreground">
-                {lang === 'th'
-                  ? 'สลิปจะถูกส่งไปตรวจสอบด้วยตนเองโดยแอดมิน โปรดรอการแจ้งเตือนทางอีเมลหรือแชท'
-                  : 'Your slip will be manually reviewed by an admin. Please wait for email or chat notification.'}
-              </p>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction onClick={() => setShowAiError(false)}>
-              {lang === 'th' ? 'เข้าใจแล้ว' : 'Understood'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              <div className="bg-warning/10 p-3 rounded-lg border border-warning/20 mt-2">
+                <span className="font-semibold text-warning">{lang === "th" ? "💡 คำแนะนำสำหรับการเติมเงิน:" : "💡 Top-up Recommendations:"}</span>
+                <ul className="list-disc pl-4 mt-1 space-y-1 text-xs text-foreground/80">
+                  <li>{lang === "th" ? "กรุณาอัปโหลดสลิปที่เห็นข้อมูลชัดเจน (ไม่เบลอ ไม่ตัดต่อ)" : "Please upload clear, unedited transfer slips."}</li>
+                  <li>{lang === "th" ? "หาก AI ตรวจสอบไม่ผ่าน แอดมินจะทำการตรวจสอบและปรับยอดให้แบบ Manual ในภายหลัง" : "If AI verification fails, an admin will review and credit your account manually."}</li>
+                  <li>{lang === "th" ? "แต้มที่เติมในช่วง Beta จะไม่มีวันหมดอายุ" : "Points purchased during Beta will never expire."}</li>
+                </ul>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button onClick={() => setShowBetaAlert(false)} className="bg-warning text-warning-foreground hover:bg-warning/90">
+              {lang === "th" ? "รับทราบ" : "I understand"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 };

@@ -1,14 +1,14 @@
 // Strict zero-touch slip verification:
 //  1. Decode the slip image
 //  2. Hash it (SHA-256) and check against `slip_hashes` for duplicate fraud
-//  3. Send to Gemini Vision via Lovable AI Gateway with a strict tool-call schema
+//  3. Send to Gemini Vision API with a strict tool-call schema
 //  4. If amount + receiver + recent date + confidence>=0.9 → AUTO-CREDIT user (points/tickets)
 //  5. Otherwise → mark request `pending` for admin review
 //
 // Returns: { auto_credited, status, ai: {...}, hash, duplicate, error? }
 
 // @deno-types="https://esm.sh/@supabase/supabase-js@2.45.0/dist/module/index.d.ts"
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,6 +25,102 @@ const PACKAGES: Record<string, { amount: number; points: number; gold: number; p
   p399: { amount: 399, points: 700, gold: 1, platinum: 0 },
   p990: { amount: 990, points: 2500, gold: 0, platinum: 3 },
 };
+
+async function geminiVisionCall(
+  apiKey: string,
+  imageBase64: string,
+  packageAmount: number,
+): Promise<{
+  detected_amount: number;
+  detected_receiver: string;
+  detected_date: string;
+  confidence: number;
+  notes: string;
+} | null> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+  const imageData = imageBase64.includes(",") ? imageBase64.split(",")[1] : imageBase64;
+
+  const tools = [
+    {
+      function_declarations: [
+        {
+          name: "report_slip",
+          description: "Extract structured data from a Thai PromptPay payment slip image.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              detected_amount: { type: "NUMBER", description: "Numeric THB amount on the slip." },
+              detected_receiver: { type: "STRING", description: "Receiver name OR PromptPay number / account text." },
+              detected_date: { type: "STRING", description: "Transaction date/time as visible." },
+              confidence: { type: "NUMBER", description: "0..1 — high only if amount AND receiver clearly match expectations." },
+              notes: { type: "STRING", description: "Short reasoning, warnings, mismatches." },
+            },
+            required: ["detected_amount", "detected_receiver", "detected_date", "confidence", "notes"],
+          },
+        },
+      ],
+    },
+  ];
+
+  const payload = {
+    contents: [
+      {
+        role: "user",
+        parts: [
+          {
+            text: `You verify Thai PromptPay slips. Expected amount: ${packageAmount} THB. Expected receiver: "กิตติภัทร์ เพ็งน้ำคำ" (PromptPay 0640297030). Read carefully (Thai/English/Arabic numerals). Confidence must be HIGH (>=0.9) only if amount equals expected AND receiver clearly matches AND date appears recent. Lower confidence and explain in notes if anything is off. Analyze this slip and call report_slip.`,
+          },
+          {
+            inlineData: {
+              mimeType: "image/png",
+              data: imageData,
+            },
+          },
+        ],
+      },
+    ],
+    tools: tools,
+    generationConfig: {
+      temperature: 0.25,
+      maxOutputTokens: 1024,
+    },
+  };
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json();
+      console.error("Gemini Vision API error:", response.status, errData);
+      return null;
+    }
+
+    const data = await response.json();
+    const candidate = data?.candidates?.[0];
+    const part = candidate?.content?.parts?.[0];
+
+    if (part?.functionCall?.name === "report_slip") {
+      return part.functionCall.args as {
+        detected_amount: number;
+        detected_receiver: string;
+        detected_date: string;
+        confidence: number;
+        notes: string;
+      };
+    }
+
+    console.error("Gemini Vision: no functionCall in response", data);
+    return null;
+  } catch (e) {
+    console.error("Gemini Vision fetch error:", e);
+    return null;
+  }
+}
 
 function base64ToBytes(b64: string): Uint8Array {
   const clean = b64.includes(",") ? b64.split(",")[1] : b64;
@@ -69,10 +165,12 @@ Deno.serve(async (req) => {
     }
 
     const pkg = PACKAGES[packageId];
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") ?? Deno.env.get("OPENROUTER_API_KEY");
+    const GEMINI_API_KEY = (
+      Deno.env.get("GEMINI_API_KEY") ?? Deno.env.get("VITE_GEMINI_API_KEY")
+    )?.trim();
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY or OPENROUTER_API_KEY not set");
+    if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not set");
     if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error("Supabase env missing");
 
     // Identify caller
@@ -105,72 +203,14 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    // 2) Gemini Vision strict structured call
-    const tools = [{
-      type: "function",
-      function: {
-        name: "report_slip",
-        description: "Extract structured data from a Thai PromptPay payment slip image.",
-        parameters: {
-          type: "object",
-          properties: {
-            detected_amount: { type: "number", description: "Numeric THB amount on the slip." },
-            detected_receiver: { type: "string", description: "Receiver name OR PromptPay number / account text." },
-            detected_date: { type: "string", description: "Transaction date/time as visible." },
-            confidence: { type: "number", description: "0..1 — high only if amount AND receiver clearly match expectations." },
-            notes: { type: "string", description: "Short reasoning, warnings, mismatches." },
-          },
-          required: ["detected_amount", "detected_receiver", "detected_date", "confidence", "notes"],
-          additionalProperties: false,
-        },
-      },
-    }];
-
-    const upstream = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-pro",
-        messages: [
-          {
-            role: "system",
-            content: `You verify Thai PromptPay slips. Expected amount: ${pkg.amount} THB. Expected receiver: "กิตติภัทร์ เพ็งน้ำคำ" (PromptPay 0640297030). Read carefully (Thai/English/Arabic numerals). Confidence must be HIGH (>=0.9) only if amount equals expected AND receiver clearly matches AND date appears recent. Lower confidence and explain in notes if anything is off.`,
-          },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Analyze this slip and call report_slip." },
-              { type: "image_url", image_url: { url: imageBase64.startsWith("data:") ? imageBase64 : `data:image/png;base64,${imageBase64}` } },
-            ],
-          },
-        ],
-        tools,
-        tool_choice: { type: "function", function: { name: "report_slip" } },
-      }),
-    });
-
-    if (upstream.status === 429 || upstream.status === 402) {
-      return new Response(JSON.stringify({ error: upstream.status === 429 ? "Rate limited" : "Credits exhausted" }), {
-        status: upstream.status,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    if (!upstream.ok) {
-      const t = await upstream.text();
-      console.error("verify-slip upstream error", upstream.status, t);
+    // 2) Gemini Vision API call with strict tool-calling schema
+    const ai = await geminiVisionCall(GEMINI_API_KEY, imageBase64, pkg.amount);
+    
+    if (!ai) {
       return new Response(JSON.stringify({ error: "AI verify failed" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const data = await upstream.json();
-    const call = data?.choices?.[0]?.message?.tool_calls?.[0];
-    if (!call?.function?.arguments) {
-      return new Response(JSON.stringify({ error: "AI returned no result" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    const ai = JSON.parse(call.function.arguments);
 
     // 3) Strict auto-credit decision
     const amountOk = typeof ai.detected_amount === "number" && Math.abs(ai.detected_amount - pkg.amount) < 0.5;

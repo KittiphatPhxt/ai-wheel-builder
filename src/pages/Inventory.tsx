@@ -128,7 +128,7 @@ const Inventory = () => {
               <iframe
                 srcDoc={renderHtml(s)}
                 title={s.title}
-                className="w-full h-full origin-top-left scale-[0.4] -translate-x-[30%] -translate-y-[30%] pointer-events-none"
+                className="w-full h-full origin-top-left scale-[0.4] pointer-events-none"
                 sandbox="allow-scripts allow-same-origin"
                 style={{ width: '250%', height: '250%' }}
               />

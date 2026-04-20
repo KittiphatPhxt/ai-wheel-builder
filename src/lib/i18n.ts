@@ -192,6 +192,29 @@ export const translations = {
     en: 'Confirm your email using the steps below, then sign in here.',
   },
   auth_go_signin: { th: 'ไปหน้าเข้าสู่ระบบ', en: 'Go to sign in' },
+  auth_forgot_password: { th: 'ลืมรหัสผ่าน?', en: 'Forgot password?' },
+  auth_reset_password_title: { th: 'รีเซ็ตรหัสผ่าน', en: 'Reset password' },
+  auth_reset_password_desc: { th: 'ป้อนอีเมลเพื่อรับลิงก์รีเซ็ตรหัสผ่าน', en: 'Enter your email to receive a password reset link' },
+  auth_reset_password_btn: { th: 'ส่งลิงก์รีเซ็ต', en: 'Send reset link' },
+  auth_reset_password_success: { th: 'ส่งลิงก์รีเซ็ตไปยังอีเมลแล้ว', en: 'Reset link sent to your email' },
+  auth_reset_password_back: { th: 'กลับไปเข้าสู่ระบบ', en: 'Back to sign in' },
+  auth_update_password_title: { th: 'ตั้งรหัสผ่านใหม่', en: 'Set new password' },
+  auth_update_password_desc: { th: 'ป้อนรหัสผ่านใหม่สำหรับบัญชีของคุณ', en: 'Enter your new password' },
+  auth_update_password_btn: { th: 'อัปเดตรหัสผ่าน', en: 'Update password' },
+  auth_update_password_success: { th: 'รหัสผ่านถูกอัปเดตแล้ว', en: 'Password updated successfully' },
+  auth_rate_limit_error: {
+    th: 'ส่งอีเมลบ่อยเกินไป กรุณารอ 1 ชั่วโมงแล้วลองใหม่ หรือติดต่อแอดมิน',
+    en: 'Email rate limit exceeded. Please wait 1 hour and try again, or contact admin.'
+  },
+  auth_email_error: { th: 'เกิดข้อผิดพลาดในการส่งอีเมล', en: 'Email sending error' },
+  auth_reset_hint_title: { th: 'คำแนะนำ', en: 'Note' },
+  auth_reset_hint_desc: {
+    th: 'หากส่งอีเมลไม่สำเร็จ กรุณารออย่างน้อย 1 ชั่วโมงก่อนลองใหม่ หรือติดต่อแอดมินเพื่อขอความช่วยเหลือ',
+    en: 'If email sending fails, please wait at least 1 hour before trying again, or contact admin for assistance.'
+  },
+  auth_cooldown_message: { th: 'กรุณารอ %d วินาทีก่อนส่งอีเมลใหม่', en: 'Please wait %d seconds before sending another email' },
+  builder_rate_limited: { th: 'ใช้งาน AI บ่อยเกินไป กรุณารอ %d วินาทีแล้วลองใหม่', en: 'AI rate limited. Please wait %d seconds and try again.' },
+  topup_rate_limited: { th: 'ตรวจสลิปบ่อยเกินไป กรุณารอ 5 นาทีแล้วลองใหม่', en: 'Slip verification rate limited. Please wait 5 minutes and try again.' },
 
   // Builder
   builder_title: { th: 'AI Builder', en: 'AI Builder' },

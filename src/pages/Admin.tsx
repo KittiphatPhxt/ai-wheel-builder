@@ -6,6 +6,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Shield,
@@ -88,11 +89,13 @@ function AdjustControls({
   profile,
   onAdjustPoints,
   onAdjustTickets,
+  onResetPassword,
   lang,
 }: {
   profile: ProfileRow;
   onAdjustPoints: (p: ProfileRow, delta: number) => void;
   onAdjustTickets: (p: ProfileRow, k: 'silver' | 'gold' | 'platinum', delta: number) => void;
+  onResetPassword: (p: ProfileRow) => void;
   lang: string;
 }) {
   const [pts, setPts] = useState('');
@@ -137,6 +140,15 @@ function AdjustControls({
       >
         {lang === 'th' ? 'ใช้' : 'Apply'}
       </Button>
+      <Button
+        size="sm"
+        variant="destructive"
+        onClick={() => onResetPassword(profile)}
+        className="ml-2"
+      >
+        <Lock className="h-3.5 w-3.5 mr-1" />
+        {lang === 'th' ? 'รีเซ็ตรหัส' : 'Reset PW'}
+      </Button>
     </div>
   );
 }
@@ -166,6 +178,10 @@ const Admin = () => {
   const [annPosting, setAnnPosting] = useState(false);
   const [clearFeedDialogOpen, setClearFeedDialogOpen] = useState(false);
   const [clearFeedLoading, setClearFeedLoading] = useState(false);
+  const [resetPasswordDialogOpen, setResetPasswordDialogOpen] = useState(false);
+  const [resetPasswordUser, setResetPasswordUser] = useState<ProfileRow | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [resetPasswordLoading, setResetPasswordLoading] = useState(false);
 
   const load = async () => {
     const [tu, pr, st, wp, an] = await Promise.all([
@@ -236,6 +252,51 @@ const Admin = () => {
     await supabase.from('profiles').update(patch).eq('id', p.id);
     toast.success(`${p.display_name ?? p.email}: ${delta > 0 ? '+' : ''}${delta} ${kind}`);
     load();
+  };
+
+  const openResetPasswordDialog = (user: ProfileRow) => {
+    setResetPasswordUser(user);
+    setNewPassword('');
+    setResetPasswordDialogOpen(true);
+  };
+
+  const resetUserPassword = async () => {
+    if (!resetPasswordUser || !newPassword.trim()) {
+      toast.error(lang === 'th' ? 'กรุณาใส่รหัสผ่านใหม่' : 'Please enter a new password');
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      toast.error(lang === 'th' ? 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' : 'Password must be at least 6 characters');
+      return;
+    }
+
+    setResetPasswordLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+        body: {
+          userId: resetPasswordUser.id,
+          newPassword: newPassword.trim(),
+        },
+      });
+
+      if (error) {
+        console.error('Reset password error:', error);
+        toast.error(lang === 'th' ? 'ไม่สามารถตั้งรหัสผ่านใหม่ได้' : 'Failed to reset password');
+      } else if (data?.success) {
+        toast.success(lang === 'th' ? 'ตั้งรหัสผ่านใหม่สำเร็จ' : 'Password reset successfully');
+        setResetPasswordDialogOpen(false);
+        setResetPasswordUser(null);
+        setNewPassword('');
+      } else {
+        toast.error(lang === 'th' ? 'ไม่สามารถตั้งรหัสผ่านใหม่ได้' : 'Failed to reset password');
+      }
+    } catch (err) {
+      console.error('Reset password error:', err);
+      toast.error(lang === 'th' ? 'เกิดข้อผิดพลาดในการตั้งรหัสผ่านใหม่' : 'Error resetting password');
+    } finally {
+      setResetPasswordLoading(false);
+    }
   };
 
   /** @returns true if dialog can close (success or harmless empty). false = error, keep dialog open. */
@@ -474,7 +535,7 @@ const Admin = () => {
                       <td className="px-4 py-3 font-semibold flex items-center gap-1"><Coins className="h-3.5 w-3.5 text-warning" />{p.points}</td>
                       <td className="px-4 py-3 text-xs">{p.silver_tickets} / {p.gold_tickets} / {p.platinum_tickets}</td>
                       <td className="px-4 py-3">
-                        <AdjustControls profile={p} onAdjustPoints={adjustPoints} onAdjustTickets={adjustTickets} lang={lang} />
+                        <AdjustControls profile={p} onAdjustPoints={adjustPoints} onAdjustTickets={adjustTickets} onResetPassword={openResetPasswordDialog} lang={lang} />
                       </td>
                     </tr>
                   ))}
@@ -763,6 +824,86 @@ const Admin = () => {
           {previewSlip && <img src={previewSlip} alt="slip" className="w-full rounded-xl" />}
         </DialogContent>
       </Dialog>
+
+      {/* Reset Password Dialog */}
+      <AlertDialog open={resetPasswordDialogOpen} onOpenChange={setResetPasswordDialogOpen}>
+        <AlertDialogContent
+          className={cn(
+            'sm:max-w-[440px] border border-white/10 bg-card/95 p-0 shadow-2xl',
+            'backdrop-blur-xl rounded-2xl overflow-hidden gap-0',
+            'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          )}
+        >
+          <div className="relative px-6 pt-8 pb-2">
+            <div
+              className="pointer-events-none absolute inset-0 opacity-[0.35]"
+              style={{
+                background:
+                  'radial-gradient(ellipse 80% 60% at 50% -20%, hsl(var(--warning) / 0.35), transparent 55%)',
+              }}
+            />
+            <div className="relative flex flex-col items-center text-center">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-warning/25 bg-gradient-to-br from-warning/20 to-warning/5 shadow-inner">
+                <Lock className="h-7 w-7 text-warning" strokeWidth={1.75} />
+              </div>
+              <AlertDialogHeader className="space-y-2 sm:text-center">
+                <AlertDialogTitle className="font-display text-xl tracking-tight">
+                  {lang === 'th' ? 'รีเซ็ตรหัสผ่าน' : 'Reset Password'}
+                </AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
+                    <p>
+                      {lang === 'th'
+                        ? `ตั้งรหัสผ่านใหม่สำหรับผู้ใช้: ${resetPasswordUser?.display_name || resetPasswordUser?.email || 'Unknown'}`
+                        : `Set a new password for user: ${resetPasswordUser?.display_name || resetPasswordUser?.email || 'Unknown'}`}
+                    </p>
+                    <div className="space-y-2">
+                      <Label htmlFor="newPassword" className="text-left block">
+                        {lang === 'th' ? 'รหัสผ่านใหม่' : 'New Password'}
+                      </Label>
+                      <Input
+                        id="newPassword"
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder={lang === 'th' ? 'ใส่รหัสผ่านใหม่' : 'Enter new password'}
+                        className="w-full"
+                        minLength={6}
+                      />
+                    </div>
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+            </div>
+          </div>
+          <AlertDialogFooter className="flex-col-reverse gap-2 border-t border-white/10 bg-black/25 px-6 py-4 sm:flex-row sm:justify-end sm:space-x-2">
+            <AlertDialogCancel
+              disabled={resetPasswordLoading}
+              className="w-full border-white/15 bg-transparent hover:bg-white/10 sm:w-auto"
+              onClick={() => {
+                setResetPasswordDialogOpen(false);
+                setResetPasswordUser(null);
+                setNewPassword('');
+              }}
+            >
+              {lang === 'th' ? 'ยกเลิก' : 'Cancel'}
+            </AlertDialogCancel>
+            <Button
+              variant="default"
+              className="w-full gap-2 sm:w-auto shadow-lg bg-warning hover:bg-warning/90"
+              disabled={resetPasswordLoading || !newPassword.trim() || newPassword.length < 6}
+              onClick={resetUserPassword}
+            >
+              {resetPasswordLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
+              {lang === 'th' ? 'รีเซ็ตรหัสผ่าน' : 'Reset Password'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 };

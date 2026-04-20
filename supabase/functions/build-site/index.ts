@@ -1,598 +1,371 @@
-// AI site builder — returns split files {index.html, styles.css, script.js} as JSON.
+// AI SITE BUILDER — PRODUCTION READY (FAST + PRO + RETRY + MULTI MODEL)
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Max-Age": "86400",
 };
 
-const SITE_TYPE_GUIDE: Record<string, string> = {
-  landing:
-    "LANDING style: one page layout.",
-  business:
-    "BUSINESS style: multi-section company site.",
-  saas:
-    "SAAS style: product-focused layout (only if relevant).",
-  ecommerce:
-    "STORE style: product grid and actions.",
-};
+/** =========================
+ * UTIL
+ ========================= */
 
-function basePrompt(siteType: string, dbEnabled: boolean, dbNote: string) {
-  const dbBlock = dbEnabled
-    ? `
-MOCK DATABASE:
-- Use window.localStorage (key: "app_db_")
-- Implement CRUD in script.js
-- Connect at least ONE real form or action
-- Show success message in UI
-- Add comment in HTML explaining how to replace with real backend
-- Extra notes: ${dbNote || "(none)"}
-`
-    : "";
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-  return `You are an AI website generator.
-
-Your role:
-- Generate ANY type of website based ONLY on the user's request
-- Do NOT assume business type
-- Do NOT default to SaaS, coffee shop, or any template
-- Adapt fully to the user's prompt
-
-====================
-USER REQUEST:
-${"{{PROMPT}}"}
-====================
-
-SITE TYPE (hint only, not strict):
-${SITE_TYPE_GUIDE[siteType] || SITE_TYPE_GUIDE.landing}
-
-${dbBlock}
-
-====================
-STRICT OUTPUT RULE:
-You MUST call function "emit_site"
-
-Return ONLY:
-{
-  "files": {
-    "index.html": "...",
-    "styles.css": "...",
-    "script.js": "..."
-  }
-}
-
-DO NOT:
-- explain anything
-- add markdown
-- return text
-- skip function call
-
-====================
-TECH REQUIREMENTS:
-
-index.html:
-- Full HTML document
-- Include Tailwind CDN
-- Link styles.css
-- Link script.js (defer)
-
-styles.css:
-- Only custom styles
-
-script.js:
-- All interactivity
-- Vanilla JavaScript only
-
-====================
-UX REQUIREMENTS:
-
-- Responsive navbar (with mobile toggle)
-- Hero section (based on user request)
-- Dynamic sections based on prompt
-- At least 2 meaningful sections
-- Form or interaction if relevant
-- Smooth UX interactions
-- Footer with anchors
-
-====================
-IMPORTANT:
-
-- Follow USER REQUEST strictly
-- Do NOT generate generic placeholder business
-- Do NOT force SaaS or any layout
-- Adapt content + UI to prompt
-
-====================
-
-Now CALL emit_site.`;
-}
-
-function fallbackFiles(prompt: string, lang: string) {
-  const brand = "Generated Website";
-  const html = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${brand}</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="styles.css">
-<script src="script.js" defer></script>
-</head>
-<body class="bg-black text-white flex items-center justify-center h-screen">
-<h1 class="text-3xl font-bold">Fallback Website</h1>
-</body>
-</html>`;
+function fallbackFiles() {
   return {
-    "index.html": html,
+    "index.html": "<html><body><h1>Fallback</h1></body></html>",
     "styles.css": "",
     "script.js": ""
   };
 }
 
-function ensureValidFiles(files: Record<string, string> | undefined, prompt: string, lang: string) {
-  if (!files || typeof files !== "object") return fallbackFiles(prompt, lang);
-  let html = String(files["index.html"] || "").trim();
-  let css = String(files["styles.css"] || "").trim();
-  let js = String(files["script.js"] || "").trim();
-
-  if (!html || html.length < 50) return fallbackFiles(prompt, lang);
-
-  if (!/<html/i.test(html)) {
-    html = `<!DOCTYPE html><html><head>
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="styles.css">
-<script src="script.js" defer></script>
-</head><body>${html}</body></html>`;
-  }
-
-  return {
-    "index.html": html,
-    "styles.css": css,
-    "script.js": js
-  };
+function ensureValidFiles(files: any) {
+  if (!files || !files["index.html"]) return null;
+  return files;
 }
 
-/** Primary → backup → backup 2. Override with OPENROUTER_MODELS=comma,separated,ids */
-const DEFAULT_OPENROUTER_MODELS = [
-  "google/gemini-2.0-flash-exp:free",
-  "mistralai/mistral-7b-instruct:free",
-  "meta-llama/llama-3-8b-instruct:free",
-] as const;
+function getCategoryPrompt(siteType: string, dbEnabled: boolean) {
+  const adminFeature = dbEnabled ? `\n  - ADMIN & AUTH: Include a "Login / Register" modal. Once logged in as admin, show an "Admin Dashboard" (e.g., viewing customer queues, managing products, checking revenue/expenses). Add a floating button to easily toggle between "User View" and "Admin View" for demo purposes.` : '';
 
-function parseModelChain(): string[] {
-  const raw = Deno.env.get("OPENROUTER_MODELS")?.trim();
-  if (raw) {
-    const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
-    if (list.length > 0) return list;
+  switch(siteType) {
+    case 'ecommerce':
+      return `[CATEGORY: E-Commerce Store]
+- ARCHITECTURE: Storefront layout. Top navbar with search bar, user icon, and a cart icon with a badge counter.
+- FEATURES: Promotional hero banner. Product categories. A grid of product cards (image, price, title, 'Add to Cart' button).${adminFeature}
+- INTERACTIVITY: Clicking 'Add to Cart' MUST animate the cart icon and increase the number badge. Add a simulated cart modal that slides in when clicking the cart icon.`;
+    case 'saas':
+      return `[CATEGORY: SaaS Web Application / Dashboard]
+- ARCHITECTURE: App interface. A fixed left sidebar navigation and a main content area.
+- FEATURES: Dashboard layout. Top row of KPI stat cards (e.g., Total Revenue, Active Users). A section with simulated charts or progress bars. A data table showing recent activities or users.${adminFeature}
+- INTERACTIVITY: Clicking sidebar links should highlight the active state and smoothly swap the main content area (simulate multi-page using JS hide/show).`;
+    case 'business':
+      return `[CATEGORY: Corporate Business Website]
+- ARCHITECTURE: Multi-section professional corporate site.
+- FEATURES: 
+  1. Professional Hero with mission statement.
+  2. "About Us" section detailing company history and values.
+  3. "Services/Solutions" section.
+  4. "Our Team" grid with profile cards.
+  5. "Contact Us" section with a functional form and simulated map.${adminFeature}
+- INTERACTIVITY: Smooth scrolling navbar. The Contact form must simulate submission with a success message. (This should feel like a comprehensive company profile, not just a landing page).`;
+    case 'landing':
+    default:
+      return `[CATEGORY: High-Converting Landing Page]
+- ARCHITECTURE: Single-page scroll designed to convert visitors.
+- FEATURES: 
+  1. Massive Hero section with a bold hook, subheadline, and primary CTA button.
+  2. "Social Proof" (simulated logos of trusted companies).
+  3. "Features/Benefits" grid highlighting value.
+  4. "Pricing Tables" (3 tiers, highlighted middle tier).
+  5. "FAQ" accordion.${adminFeature}
+- INTERACTIVITY: FAQ items MUST expand/collapse on click. CTAs should trigger a modal (e.g., 'Get Started' form).`;
   }
-  return [...DEFAULT_OPENROUTER_MODELS];
 }
 
-function tryParseToolArguments(raw: unknown): Record<string, string> | undefined {
-  if (raw == null) return undefined;
-  let parsed: unknown;
-  if (typeof raw === "string") {
-    const trimmed = raw
-      .trim()
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "");
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      return undefined;
-    }
-  } else if (typeof raw === "object") {
-    parsed = raw;
-  } else {
-    return undefined;
-  }
-  return normalizeFilesFromParsedJson(parsed);
-}
+/** =========================
+ * PROMPT OPTIMIZER (เร็ว)
+ ========================= */
+function fastOptimizePrompt(prompt: string, siteType: string, dbEnabled: boolean, dbNote: string, lang: string, color: string = 'auto', theme: string = 'auto') {
+  const categoryDetails = getCategoryPrompt(siteType, dbEnabled);
 
-/** If the model writes JSON in assistant text instead of tool_calls. */
-function extractFilesFromContent(content: unknown): Record<string, string> | undefined {
-  if (content == null) return undefined;
-  let text = "";
-  if (typeof content === "string") {
-    text = content;
-  } else if (Array.isArray(content)) {
-    text = content
-      .map((part: { text?: string; type?: string }) =>
-        typeof part === "string" ? part : (part?.text ?? ""),
-      )
-      .join("");
-  } else {
-    return undefined;
-  }
-  const trimmed = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "");
-  try {
-    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    const norm = normalizeFilesFromParsedJson(parsed);
-    if (norm) return norm;
-  } catch {
-    /* try substring starting at first { that mentions "files" */
-  }
-  const keyIdx = trimmed.search(/"files"\s*:/);
-  if (keyIdx === -1) return undefined;
-  const brace0 = trimmed.lastIndexOf("{", keyIdx);
-  if (brace0 === -1) return undefined;
-  let depth = 0;
-  for (let i = brace0; i < trimmed.length; i++) {
-    const ch = trimmed[i];
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        const chunk = trimmed.slice(brace0, i + 1);
-        try {
-          const parsed = JSON.parse(chunk) as Record<string, unknown>;
-          const norm = normalizeFilesFromParsedJson(parsed);
-          if (norm?.["index.html"]) return norm;
-        } catch {
-          /* noop */
-        }
-        break;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** Accepts `{ "files": { ... } }` or flat `{ "index.html": "...", ... }` (json_object mode). */
-function normalizeFilesFromParsedJson(parsed: unknown): Record<string, string> | undefined {
-  if (!parsed || typeof parsed !== "object") return undefined;
-  const o = parsed as Record<string, unknown>;
-  const nested = o.files;
-  if (nested && typeof nested === "object") {
-    const f = nested as Record<string, unknown>;
-    if (typeof f["index.html"] === "string") {
-      return {
-        "index.html": f["index.html"] as string,
-        "styles.css": String(f["styles.css"] ?? ""),
-        "script.js": String(f["script.js"] ?? ""),
-      };
-    }
-  }
-  if (typeof o["index.html"] === "string") {
-    return {
-      "index.html": o["index.html"] as string,
-      "styles.css": String(o["styles.css"] ?? ""),
-      "script.js": String(o["script.js"] ?? ""),
-    };
-  }
-  return undefined;
-}
-
-/** OpenAI-style tool_calls; try every tool call + legacy function_call + message.content. */
-function extractFilesFromAssistantMessage(message: Record<string, unknown> | undefined): Record<string, string> | undefined {
-  if (!message) return undefined;
-
-  const toolCalls = message.tool_calls as Array<{
-    function?: { name?: string; arguments?: unknown };
-  }> | undefined;
-
-  if (toolCalls?.length) {
-    const emitFirst = toolCalls.find((t) => t.function?.name === "emit_site");
-    const ordered = emitFirst ? [emitFirst, ...toolCalls.filter((t) => t !== emitFirst)] : toolCalls;
-    for (const t of ordered) {
-      const out = tryParseToolArguments(t?.function?.arguments);
-      if (out) return out;
-    }
+  let dbInstructions = '';
+  if (dbEnabled) {
+    dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
+- IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
+- AUTHENTICATION: Implement a working Login/Register mock flow.
+- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\`.
+- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend (like Supabase, Firebase, or Node.js REST APIs).
+${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
   }
 
-  const legacy = message.function_call as { name?: string; arguments?: unknown } | undefined;
-  if (legacy?.arguments != null) {
-    const out = tryParseToolArguments(legacy.arguments);
-    if (out) return out;
+  let langInstruction = lang === 'th' ? '- Create content in Thai language (ภาษาไทย)' : '- Create content in English language';
+  let styleInstruction = '';
+  if (color !== 'auto' || theme !== 'auto') {
+    styleInstruction = `\n[DESIGN SPECIFICATIONS]
+- Theme/Style: ${theme !== 'auto' ? theme : 'Modern and Clean'}
+- Primary Color: ${color !== 'auto' ? color : 'AI choice'}
+You MUST strictly follow these design specifications. Ensure the color palette heavily features the Primary Color and the overall UI strictly adheres to the Theme/Style.`;
   }
 
-  const fromContent = extractFilesFromContent(message.content);
-  if (fromContent) return fromContent;
-
-  return undefined;
-}
-
-/** When tool calling fails across providers, ask for raw JSON only (no tools). */
-function jsonOnlySystemPrompt(
-  siteType: string,
-  dbEnabled: boolean,
-  dbNote: string,
-  userPrompt: string,
-): string {
-  const dbBlock = dbEnabled
-    ? `
-MOCK DATABASE:
-- Use window.localStorage (key: "app_db_")
-- Implement CRUD in script.js
-- Connect at least ONE real form or action
-- Extra notes: ${dbNote || "(none)"}
-`
-    : "";
-  return `You output website source code as JSON only. No markdown, no explanation.
+  return `
+You are a WORLD-CLASS PRODUCT MANAGER and FRONTEND ENGINEER.
 
 USER REQUEST:
-${userPrompt || "(empty)"}
+${prompt}
 
-SITE TYPE HINT:
-${SITE_TYPE_GUIDE[siteType] || SITE_TYPE_GUIDE.landing}
-${dbBlock}
+CREATIVE DIRECTION (AUTO-FILL):
+If the user's request is short or lacks detail (e.g., "coffee shop"), you MUST expand it. Invent a premium brand name, choose a modern color palette, write engaging marketing copy (DO NOT use Lorem Ipsum), and design a complete experience.
 
-TECH: index.html = full HTML with Tailwind CDN, link styles.css and script.js defer. styles.css = custom CSS only. script.js = vanilla JS only.
+${categoryDetails}
 
-UX: responsive nav + mobile toggle, hero, 2+ sections, footer, form or interaction if relevant.
+CRITICAL REQUIREMENTS:
+1. FUNCTIONALITY: It MUST NOT be a static demo. Buttons must work. Forms must simulate submission. Navigation must function.
+2. RESPONSIVENESS: Perfectly responsive. Use Tailwind mobile-first classes (sm:, md:, lg:). Include a working mobile hamburger menu. Modals/Popups MUST be perfectly centered using 'fixed inset-0 flex items-center justify-center z-50' with a dark overlay ('bg-black/50').
+3. DESIGN: Add animations, gradients, glassmorphism. Use icons (lucide or svg). Make it visually stunning.
+4. PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
+${langInstruction}${dbInstructions}${styleInstruction}
 
-You MUST respond with a single JSON object of this exact shape (strings must escape newlines as \\n inside JSON):
-{"files":{"index.html":"...","styles.css":"...","script.js":"..."}}
-
-Alternatively you may use the same three keys at the top level without "files".
-
-Do not wrap in markdown code fences.`;
+OUTPUT JSON ONLY:
+{
+ "files": {
+  "index.html": "...",
+  "styles.css": "...",
+  "script.js": "..."
+ }
+}
+`;
 }
 
-async function openRouterChat(
-  apiKey: string,
-  referer: string,
-  payload: Record<string, unknown>,
-): Promise<{ ok: boolean; data: Record<string, unknown>; rawText: string; status: number }> {
-  const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+/** =========================
+ * PRO PROMPT (สวยจัด)
+ ========================= */
+function proPrompt(prompt: string, siteType: string, dbEnabled: boolean, dbNote: string, lang: string, color: string = 'auto', theme: string = 'auto') {
+  const categoryDetails = getCategoryPrompt(siteType, dbEnabled);
+
+  let dbInstructions = '';
+  if (dbEnabled) {
+    dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
+- IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
+- AUTHENTICATION: Implement a working Login/Register mock flow.
+- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\`.
+- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend (like Supabase, Firebase, or Node.js REST APIs).
+${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
+  }
+
+  let langInstruction = lang === 'th' ? '- The website content MUST be in Thai language (ภาษาไทย).' : '- The website content MUST be in English language.';
+  let styleInstruction = '';
+  if (color !== 'auto' || theme !== 'auto') {
+    styleInstruction = `\n[DESIGN SPECIFICATIONS]
+- Theme/Style: ${theme !== 'auto' ? theme : 'Modern and Clean'}
+- Primary Color: ${color !== 'auto' ? color : 'AI choice'}
+You MUST strictly follow these design specifications. Ensure the color palette heavily features the Primary Color and the overall UI strictly adheres to the Theme/Style.`;
+  }
+
+  return `
+You are an ELITE FRONTEND ENGINEER and CREATIVE DIRECTOR.
+
+USER REQUEST:
+${prompt}
+
+CREATIVE DIRECTION (AUTO-FILL):
+If the user's request is short (e.g., "coffee shop"), you MUST act as a creative director. Expand the idea, invent a catchy premium brand name, select a cohesive modern color palette, write professional and engaging copy (NO Lorem Ipsum), and build a complete product.
+
+${categoryDetails}
+
+CRITICAL FUNCTIONALITY (NO FAKE DEMOS):
+- ALL buttons and links must have interactive behaviors (modals, alerts, state changes, smooth scroll).
+- Forms MUST have JavaScript validation and simulated submit success states.
+- DO NOT just make it look good; make it FEEL like a working application/site.
+
+FLAWLESS RESPONSIVENESS & LAYOUT:
+- Mobile-first approach using Tailwind.
+- Implement a working mobile hamburger menu.
+- Flex/Grid layouts MUST stack gracefully on mobile.
+- MODALS & POPUPS: MUST be perfectly centered on screen. You MUST wrap modals in a 'fixed inset-0 flex items-center justify-center z-[9999] bg-black/60 backdrop-blur-sm' container. The modal card inside MUST have 'relative w-full max-w-md mx-4 z-10'.
+
+PREMIUM UX/UI:
+- Glassmorphism + gradient background.
+- Floating elements + blur + glow.
+- Smooth animations (hover, scroll reveal).
+- Icon system (SVG or Lucide via CDN).
+- Fancy buttons (gradient + shadow + hover scale).
+${langInstruction}${dbInstructions}${styleInstruction}
+
+TECH:
+- Tailwind CDN
+- Custom CSS animations
+- Vanilla JS interactions (Modular and clean)
+- PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
+
+OUTPUT STRICT JSON:
+{
+ "files": {
+  "index.html": "...",
+  "styles.css": "...",
+  "script.js": "..."
+ }
+}
+`;
+}
+
+/** =========================
+ * GEMINI
+ ========================= */
+async function gemini(apiKey: string, prompt: string, imageBase64?: string) {
+  const parts: any[] = [{ text: prompt }];
+  
+  if (imageBase64) {
+    const match = imageBase64.match(/^data:(image\/[a-zA-Z]+);base64,(.*)$/);
+    if (match) {
+      parts.push({
+        inlineData: {
+          mimeType: match[1],
+          data: match[2]
+        }
+      });
+    }
+  }
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          responseMimeType: "application/json"
+        }
+      })
+    }
+  );
+
+  const json = await res.json();
+  if (json.error) console.error("Gemini Error:", json.error);
+  return json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+}
+
+/** =========================
+ * MISTRAL (fallback)
+ ========================= */
+async function mistral(apiKey: string, prompt: string) {
+  const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": referer,
-      "X-Title": "AI Wheel Builder",
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json"
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      model: "mistral-small",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" }
+    })
   });
-  const rawText = await upstream.text();
-  let data: Record<string, unknown> = {};
-  try {
-    data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
-  } catch {
-    /* leave data empty */
-  }
-  return { ok: upstream.ok, data, rawText, status: upstream.status };
+
+  const json = await res.json();
+  if (json.error) console.error("Mistral Error:", json.error);
+  return json?.choices?.[0]?.message?.content || "";
 }
 
+/** =========================
+ * PARSER (กัน JSON พัง)
+ ========================= */
+function parseJSON(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const match = text.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch {}
+    }
+  }
+  return null;
+}
+
+/** =========================
+ * RETRY SYSTEM
+ ========================= */
+async function generateWithRetry({
+  prompt,
+  geminiKey,
+  mistralKey,
+  mode,
+  siteType,
+  dbEnabled,
+  dbNote,
+  lang,
+  imageBase64,
+  color,
+  theme
+}: any) {
+
+  const buildPrompt =
+    mode === "chat" // if frontend sends mode="chat", it's fast
+      ? fastOptimizePrompt(prompt, siteType, dbEnabled, dbNote, lang, color, theme)
+      : proPrompt(prompt, siteType, dbEnabled, dbNote, lang, color, theme); // mode="vision" or others use proPrompt
+
+  // 🔁 try 3 รอบ
+  for (let i = 0; i < 3; i++) {
+    try {
+      const text = await gemini(geminiKey, buildPrompt, imageBase64);
+      const parsed = parseJSON(text);
+
+      if (parsed?.files) return parsed.files;
+
+    } catch {}
+
+    await sleep(1000);
+  }
+
+  // 🔁 fallback → mistral
+  if (mistralKey) {
+    try {
+      // Mistral fallback doesn't support our base64 image passing in this simple setup
+      const text = await mistral(mistralKey, buildPrompt);
+      const parsed = parseJSON(text);
+      if (parsed?.files) return parsed.files;
+    } catch {}
+  }
+
+  return fallbackFiles();
+}
+
+/** =========================
+ * SERVER
+ ========================= */
 Deno.serve(async (req) => {
+
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
     const body = await req.json();
+
     const {
-      mode = "chat",
       prompt = "",
-      imageBase64,
-      lang = "en",
+      mode = "chat", // chat | vision
       siteType = "landing",
       dbEnabled = false,
       dbNote = "",
+      lang = "th",
+      imageBase64,
+      color = "auto",
+      theme = "auto"
     } = body;
 
-    const OPENROUTER_API_KEY = (
-      Deno.env.get("OPENROUTER_API_KEY") ?? Deno.env.get("VITE_OPENROUTER_API_KEY")
-    )?.trim();
-    if (!OPENROUTER_API_KEY) {
-      throw new Error("OPENROUTER_API_KEY not set — add it in Supabase Edge Function secrets");
-    }
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const mistralKey = Deno.env.get("MISTRAL_API_KEY");
 
-    const modelChain = parseModelChain();
+    if (!geminiKey) throw new Error("Missing GEMINI_API_KEY");
 
-    const sysContent = basePrompt(siteType, !!dbEnabled, dbNote)
-      .replace("{{PROMPT}}", prompt || "");
+    const files = await generateWithRetry({
+      prompt,
+      geminiKey,
+      mistralKey,
+      mode,
+      siteType,
+      dbEnabled,
+      dbNote,
+      lang,
+      imageBase64,
+      color,
+      theme
+    });
 
-    const messages = [
-      { role: "system", content: sysContent },
-      { role: "user", content: "Generate now." }
-    ];
+    return new Response(JSON.stringify({ files }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
 
-    const tools = [
-      {
-        type: "function",
-        function: {
-          name: "emit_site",
-          parameters: {
-            type: "object",
-            properties: {
-              files: {
-                type: "object",
-                properties: {
-                  "index.html": { type: "string" },
-                  "styles.css": { type: "string" },
-                  "script.js": { type: "string" },
-                },
-                required: ["index.html", "styles.css", "script.js"],
-              },
-            },
-            required: ["files"],
-          },
-        },
-      },
-    ];
-
-    const referer = Deno.env.get("OPENROUTER_HTTP_REFERER") ?? "http://localhost";
-
-    /** Forced tool call first; if the model ignores it, retry with tool_choice auto + content/any-tool parsing. */
-    const toolStrategies: Array<{ label: string; body: Record<string, unknown> }> = [
-      {
-        label: "forced_emit_site",
-        body: {
-          messages,
-          tools,
-          tool_choice: { type: "function", function: { name: "emit_site" } },
-        },
-      },
-      {
-        label: "tool_choice_auto",
-        body: {
-          messages,
-          tools,
-          tool_choice: "auto",
-        },
-      },
-    ];
-
-    let files: Record<string, string> | undefined;
-
-    modelLoop: for (const model of modelChain) {
-      for (const { label, body: openRouterBody } of toolStrategies) {
-        const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-            "Content-Type": "application/json",
-            "HTTP-Referer": referer,
-            "X-Title": "AI Wheel Builder",
-          },
-          body: JSON.stringify({ ...openRouterBody, model }),
-        });
-
-        const rawText = await upstream.text();
-        let data: Record<string, unknown>;
-        try {
-          data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
-        } catch {
-          console.error(
-            "OpenRouter returned non-JSON body",
-            model,
-            label,
-            upstream.status,
-            rawText?.slice(0, 400),
-          );
-          continue;
-        }
-
-        if (!upstream.ok) {
-          const errMsg =
-            typeof data?.error === "string"
-              ? data.error
-              : (data?.error as { message?: string } | undefined)?.message ??
-                `HTTP ${upstream.status}`;
-          console.error("OpenRouter error", model, label, upstream.status, errMsg, data);
-          continue;
-        }
-
-        if (data.error && !data.choices) {
-          const errMsg =
-            typeof data.error === "string"
-              ? data.error
-              : (data.error as { message?: string }).message ?? JSON.stringify(data.error);
-          console.error("OpenRouter error in body", model, label, errMsg);
-          continue;
-        }
-
-        const message = data?.choices?.[0]?.message as Record<string, unknown> | undefined;
-        files = extractFilesFromAssistantMessage(message);
-
-        if (files && typeof files === "object") {
-          break modelLoop;
-        }
-        console.warn(
-          "OpenRouter: no site files from message",
-          model,
-          label,
-          "— trying next strategy or model",
-        );
-      }
-    }
-
-    // Last resort: no tools — many OpenRouter models return empty/malformed tool_calls; JSON-only works reliably.
-    if (!files) {
-      const jsonModel =
-        Deno.env.get("OPENROUTER_JSON_MODEL")?.trim() ??
-        modelChain[0] ??
-        "google/gemini-flash-1.5";
-      const jsonSys = jsonOnlySystemPrompt(siteType, !!dbEnabled, dbNote, prompt || "");
-      const jsonMessages = [
-        { role: "system", content: jsonSys },
-        {
-          role: "user",
-          content:
-            "Reply with ONLY one JSON object. No markdown fences. Include index.html (full page), styles.css, script.js.",
-        },
-      ];
-
-      for (const withJsonFormat of [true, false]) {
-        const body: Record<string, unknown> = {
-          model: jsonModel,
-          messages: jsonMessages,
-          temperature: 0.25,
-          max_tokens: 16384,
-        };
-        if (withJsonFormat) {
-          body.response_format = { type: "json_object" };
-        }
-
-        const { ok, data, rawText, status } = await openRouterChat(
-          OPENROUTER_API_KEY,
-          referer,
-          body,
-        );
-
-        if (!ok) {
-          console.error(
-            "OpenRouter json-only request failed",
-            jsonModel,
-            withJsonFormat,
-            status,
-            rawText?.slice(0, 500),
-          );
-          continue;
-        }
-
-        if (data.error && !data.choices) {
-          console.error("OpenRouter json-only error field", jsonModel, withJsonFormat, data);
-          continue;
-        }
-
-        const message = data?.choices?.[0]?.message as Record<string, unknown> | undefined;
-        const finishReason = (data?.choices?.[0] as { finish_reason?: string } | undefined)
-          ?.finish_reason;
-        if (finishReason && finishReason !== "stop" && finishReason !== "length") {
-          console.warn("OpenRouter json-only finish_reason", finishReason);
-        }
-
-        files = extractFilesFromAssistantMessage(message);
-        if (files && typeof files === "object") {
-          console.log("OpenRouter json-only: parsed site files", jsonModel, withJsonFormat);
-          break;
-        }
-        console.warn("OpenRouter json-only: could not parse files", jsonModel, withJsonFormat);
-      }
-    }
-
-    const hadToolFiles = !!(files && typeof files === "object");
-    const safeFiles = ensureValidFiles(files, prompt, lang);
-
-    return new Response(
-      JSON.stringify({
-        files: safeFiles,
-        /** True when no model returned a usable emit_site tool payload (server used HTML fallback). */
-        fallback: !hadToolFiles,
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-
-  } catch (e) {
-    const detail = e instanceof Error ? e.message : String(e);
-    console.error("build-site error", e);
-    return new Response(
-      JSON.stringify({
-        error: "build_site_failed",
-        message: detail,
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
+  } catch (err) {
+    return new Response(JSON.stringify({
+      error: String(err)
+    }), {
+      status: 500,
+      headers: corsHeaders
+    });
   }
 });
