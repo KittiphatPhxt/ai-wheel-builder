@@ -1,4 +1,4 @@
-// AI SITE BUILDER — PRODUCTION READY (FAST + PRO + RETRY + MULTI MODEL)
+// AI SITE BUILDER — 4-AGENT SYSTEM (PRODUCTION READY)
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,356 +7,356 @@ const corsHeaders = {
 };
 
 /** =========================
- * UTIL
- ========================= */
-
+ * UTILS
+ * ========================= */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-function fallbackFiles() {
-  return {
-    "index.html": "<html><body><h1>Fallback</h1></body></html>",
-    "styles.css": "",
-    "script.js": ""
-  };
-}
-
-function ensureValidFiles(files: any) {
-  if (!files || !files["index.html"]) return null;
-  return files;
-}
-
-function getCategoryPrompt(siteType: string, dbEnabled: boolean) {
-  const adminFeature = dbEnabled ? `\n  - ADMIN & AUTH: Include a "Login / Register" modal. Once logged in as admin, show an "Admin Dashboard" (e.g., viewing customer queues, managing products, checking revenue/expenses). Add a floating button to easily toggle between "User View" and "Admin View" for demo purposes.` : '';
-
-  switch(siteType) {
-    case 'ecommerce':
-      return `[CATEGORY: E-Commerce Store]
-- ARCHITECTURE: Storefront layout. Top navbar with search bar, user icon, and a cart icon with a badge counter.
-- FEATURES: Promotional hero banner. Product categories. A grid of product cards (image, price, title, 'Add to Cart' button).${adminFeature}
-- INTERACTIVITY: Clicking 'Add to Cart' MUST animate the cart icon and increase the number badge. Add a simulated cart modal that slides in when clicking the cart icon.`;
-    case 'saas':
-      return `[CATEGORY: SaaS Web Application / Dashboard]
-- ARCHITECTURE: App interface. A fixed left sidebar navigation and a main content area.
-- FEATURES: Dashboard layout. Top row of KPI stat cards (e.g., Total Revenue, Active Users). A section with simulated charts or progress bars. A data table showing recent activities or users.${adminFeature}
-- INTERACTIVITY: Clicking sidebar links should highlight the active state and smoothly swap the main content area (simulate multi-page using JS hide/show).`;
-    case 'business':
-      return `[CATEGORY: Corporate Business Website]
-- ARCHITECTURE: Multi-section professional corporate site.
-- FEATURES: 
-  1. Professional Hero with mission statement.
-  2. "About Us" section detailing company history and values.
-  3. "Services/Solutions" section.
-  4. "Our Team" grid with profile cards.
-  5. "Contact Us" section with a functional form and simulated map.${adminFeature}
-- INTERACTIVITY: Smooth scrolling navbar. The Contact form must simulate submission with a success message. (This should feel like a comprehensive company profile, not just a landing page).`;
-    case 'landing':
-    default:
-      return `[CATEGORY: High-Converting Landing Page]
-- ARCHITECTURE: Single-page scroll designed to convert visitors.
-- FEATURES: 
-  1. Massive Hero section with a bold hook, subheadline, and primary CTA button.
-  2. "Social Proof" (simulated logos of trusted companies).
-  3. "Features/Benefits" grid highlighting value.
-  4. "Pricing Tables" (3 tiers, highlighted middle tier).
-  5. "FAQ" accordion.${adminFeature}
-- INTERACTIVITY: FAQ items MUST expand/collapse on click. CTAs should trigger a modal (e.g., 'Get Started' form).`;
-  }
-}
-
-/** =========================
- * PROMPT OPTIMIZER (เร็ว)
- ========================= */
-function fastOptimizePrompt(prompt: string, siteType: string, dbEnabled: boolean, dbNote: string, lang: string, color: string = 'auto', theme: string = 'auto') {
-  const categoryDetails = getCategoryPrompt(siteType, dbEnabled);
-
-  let dbInstructions = '';
-  if (dbEnabled) {
-    dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
-- IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
-- AUTHENTICATION: You MUST write the Javascript code in script.js to make the Login/Register forms actually work. If the user clicks Login, it MUST save to localStorage and show a logged-in state in the UI.
-- DEMO CREDENTIALS: You MUST display a "Demo Login" hint visibly on the UI near the login form (e.g., Email: admin@demo.com, Pass: admin123) AND in the Developer API Guide so the user knows exactly what to type.
-- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\` using Javascript.
-- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets (wrapped in overflow-x-auto to prevent layout breaks) and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend.
-${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
-  }
-
-  let langInstruction = lang === 'th' ? '- Create content in Thai language (ภาษาไทย)' : '- Create content in English language';
-  let styleInstruction = '';
-  if (color !== 'auto' || theme !== 'auto') {
-    styleInstruction = `\n[DESIGN SPECIFICATIONS]
-- Theme/Style: ${theme !== 'auto' ? theme : 'Modern and Clean'}
-- Primary Color: ${color !== 'auto' ? color : 'AI choice'}
-You MUST strictly follow these design specifications. Ensure the color palette heavily features the Primary Color and the overall UI strictly adheres to the Theme/Style.`;
-  }
-
-  return `
-You are a WORLD-CLASS PRODUCT MANAGER and FRONTEND ENGINEER.
-
-USER REQUEST:
-${prompt}
-
-CREATIVE DIRECTION (AUTO-FILL):
-If the user's request is short or lacks detail (e.g., "coffee shop"), you MUST expand it. Invent a premium brand name, choose a modern color palette, write engaging marketing copy (DO NOT use Lorem Ipsum), and design a complete experience.
-
-${categoryDetails}
-
-CRITICAL REQUIREMENTS:
-1. FUNCTIONALITY (MANDATORY JAVASCRIPT): It MUST NOT be a static demo. EVERY SINGLE BUTTON, link, and the hamburger menu MUST have an interactive behavior written in script.js. You MUST write Javascript to toggle the mobile menu visibility when the hamburger icon is clicked. IF YOU USE <form>, YOU MUST use e.preventDefault() in script.js to stop page reloads. DO NOT LEAVE ANY DEAD BUTTONS.
-2. RESPONSIVENESS: Perfectly responsive on all devices. Use Tailwind mobile-first classes (sm:, md:, lg:). The mobile hamburger menu MUST be functional and correctly hidden/shown using Javascript. Modals/Popups MUST be perfectly centered using 'fixed inset-0 flex items-center justify-center z-50' with a dark overlay ('bg-black/50').
-3. DESIGN: Add animations, gradients, glassmorphism. Use icons (lucide or svg). Make it visually stunning. DO NOT make buttons expand drastically on click. Ensure code blocks use overflow-x-auto.
-4. PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
-${langInstruction}${dbInstructions}${styleInstruction}
-
-OUTPUT JSON ONLY:
-{
- "files": {
-  "index.html": "...",
-  "styles.css": "...",
-  "script.js": "..."
- }
-}
-`;
-}
-
-/** =========================
- * PRO PROMPT (สวยจัด)
- ========================= */
-function proPrompt(prompt: string, siteType: string, dbEnabled: boolean, dbNote: string, lang: string, color: string = 'auto', theme: string = 'auto') {
-  const categoryDetails = getCategoryPrompt(siteType, dbEnabled);
-
-  let dbInstructions = '';
-  if (dbEnabled) {
-    dbInstructions = `\n[DATABASE & FULLSTACK REQUIREMENT]
-- IMPORTANT: You MUST build a simulated fullstack application using \`localStorage\` as the mock database.
-- AUTHENTICATION: You MUST write the Javascript code in script.js to make the Login/Register forms actually work. If the user clicks Login, it MUST save to localStorage and show a logged-in state in the UI.
-- DEMO CREDENTIALS: You MUST display a "Demo Login" hint visibly on the UI near the login form (e.g., Email: admin@demo.com, Pass: admin123) AND in the Developer API Guide so the user knows exactly what to type.
-- CRUD OPERATIONS: The core feature (e.g., booking queues, cart items, user data) MUST save, read, update, and delete from \`localStorage\` using Javascript.
-- DEV GUIDE: Create a visually distinct "Developer API Guide" section at the bottom of the page. It MUST contain code snippets (wrapped in overflow-x-auto to prevent layout breaks) and instructions explaining how a developer can replace the \`localStorage\` logic with a real backend.
-${dbNote ? `- Additional Database Schema/API Notes: ${dbNote}` : ''}`;
-  }
-
-  let langInstruction = lang === 'th' ? '- The website content MUST be in Thai language (ภาษาไทย).' : '- The website content MUST be in English language.';
-  let styleInstruction = '';
-  if (color !== 'auto' || theme !== 'auto') {
-    styleInstruction = `\n[DESIGN SPECIFICATIONS]
-- Theme/Style: ${theme !== 'auto' ? theme : 'Modern and Clean'}
-- Primary Color: ${color !== 'auto' ? color : 'AI choice'}
-You MUST strictly follow these design specifications. Ensure the color palette heavily features the Primary Color and the overall UI strictly adheres to the Theme/Style.`;
-  }
-
-  return `
-You are an ELITE FRONTEND ENGINEER and CREATIVE DIRECTOR.
-
-USER REQUEST:
-${prompt}
-
-CREATIVE DIRECTION (AUTO-FILL):
-If the user's request is short (e.g., "coffee shop"), you MUST act as a creative director. Expand the idea, invent a catchy premium brand name, select a cohesive modern color palette, write professional and engaging copy (NO Lorem Ipsum), and build a complete product.
-
-${categoryDetails}
-
-CRITICAL FUNCTIONALITY (NO FAKE DEMOS):
-- MANDATORY JAVASCRIPT: EVERY SINGLE BUTTON, link, and the hamburger menu MUST have interactive behaviors (modals, alerts, state changes, smooth scroll, toggling mobile menu) implemented in script.js. Do not leave any dead buttons.
-- HAMBURGER MENU: You MUST write the Javascript to toggle the visibility of the mobile menu when the hamburger icon is clicked.
-- FORM HANDLING: If you use <form> tags, you MUST attach submit event listeners in script.js and call \`event.preventDefault()\` to stop page reloads, then update the UI (e.g. close modal, show success).
-- DO NOT just make it look good; make it FEEL like a working application/site. YOU MUST WRITE THE JAVASCRIPT TO MAKE ALL BUTTONS WORK.
-
-FLAWLESS RESPONSIVENESS & LAYOUT:
-- Mobile-first approach using Tailwind. Ensure the site looks perfect on all screen sizes.
-- Implement a fully functional mobile hamburger menu that opens and closes correctly on smaller screens.
-- Flex/Grid layouts MUST stack gracefully on mobile.
-- MODALS & POPUPS: MUST be perfectly centered on screen. You MUST wrap modals in a 'fixed inset-0 flex items-center justify-center z-[9999] bg-black/60 backdrop-blur-sm' container. The modal card inside MUST have 'relative w-full max-w-md mx-4 z-10'.
-
-PREMIUM UX/UI:
-- Glassmorphism + gradient background.
-- Floating elements + blur + glow.
-- Smooth animations (hover, scroll reveal).
-- Icon system (SVG or Lucide via CDN).
-- Fancy buttons (gradient + shadow + subtle hover effect). DO NOT make buttons expand drastically on click.
-${langInstruction}${dbInstructions}${styleInstruction}
-
-TECH:
-- Tailwind CDN
-- Custom CSS animations
-- Vanilla JS interactions (Modular and clean)
-- PERFORMANCE: Write concise, efficient code. Avoid redundant comments and unnecessary whitespace to maximize generation speed.
-
-OUTPUT STRICT JSON:
-{
- "files": {
-  "index.html": "...",
-  "styles.css": "...",
-  "script.js": "..."
- }
-}
-`;
-}
-
-/** =========================
- * GEMINI
- ========================= */
-async function gemini(apiKey: string, prompt: string, imageBase64?: string) {
-  const parts: any[] = [{ text: prompt }];
-  
-  if (imageBase64) {
-    const match = imageBase64.match(/^data:(image\/[a-zA-Z]+);base64,(.*)$/);
-    if (match) {
-      parts.push({
-        inlineData: {
-          mimeType: match[1],
-          data: match[2]
-        }
-      });
-    }
-  }
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          responseMimeType: "application/json"
-        }
-      })
-    }
-  );
-
-  const json = await res.json();
-  if (json.error) console.error("Gemini Error:", json.error);
-  return json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-}
-
-/** =========================
- * MISTRAL (fallback)
- ========================= */
-async function mistral(apiKey: string, prompt: string) {
-  const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: "mistral-small",
-      messages: [{ role: "user", content: prompt }],
-      response_format: { type: "json_object" }
-    })
-  });
-
-  const json = await res.json();
-  if (json.error) console.error("Mistral Error:", json.error);
-  return json?.choices?.[0]?.message?.content || "";
-}
-
-/** =========================
- * PARSER (กัน JSON พัง)
- ========================= */
 function parseJSON(text: string) {
-  try {
-    return JSON.parse(text);
-  } catch {
+  try { return JSON.parse(text); } catch {
     const match = text.match(/\{[\s\S]*\}/);
-    if (match) {
-      try {
-        return JSON.parse(match[0]);
-      } catch {}
-    }
+    if (match) { try { return JSON.parse(match[0]); } catch {} }
   }
   return null;
 }
 
+function fallbackFiles(errorMsg?: string) {
+  return {
+    "index.html": `<html><body><h1>Error Generation</h1><p>Please try again or contact support.</p><p style="color:red;font-size:12px;">${errorMsg || 'Unknown error'}</p></body></html>`,
+    "styles.css": "body { font-family: sans-serif; padding: 2rem; text-align: center; }",
+    "script.js": "console.log('Error loaded');"
+  };
+}
+
 /** =========================
- * RETRY SYSTEM
- ========================= */
-async function generateWithRetry({
-  prompt,
-  geminiKey,
-  mistralKey,
-  mode,
-  siteType,
-  dbEnabled,
-  dbNote,
-  lang,
-  imageBase64,
-  color,
-  theme
-}: any) {
+ * API CLIENTS
+ * ========================= */
 
-  const buildPrompt =
-    mode === "chat" // if frontend sends mode="chat", it's fast
-      ? fastOptimizePrompt(prompt, siteType, dbEnabled, dbNote, lang, color, theme)
-      : proPrompt(prompt, siteType, dbEnabled, dbNote, lang, color, theme); // mode="vision" or others use proPrompt
+// 1. GROQ API (Agent 1: Visionary)
+async function callGroq(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "llama-3.3-70b-versatile",
+      messages: [
+        { role: "system", content: "You are an elite product manager and visionary. Expand short prompts into detailed business plans." },
+        { role: "user", content: prompt }
+      ]
+    })
+  });
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`Groq API error (${res.status}): ${errorText}`);
+  }
+  const json = await res.json();
+  const text = json?.choices?.[0]?.message?.content;
+  if (!text) throw new Error("Groq returned empty response");
+  return text;
+}
 
-  // 🔁 try 3 รอบ
-  for (let i = 0; i < 3; i++) {
+// 2. HUGGING FACE API (Agent 2: Architect)
+async function callHuggingFace(apiKey: string, prompt: string): Promise<string> {
+  // Using Qwen or Llama via Inference API (may need formatting adjustments depending on model, using Mistral via text-generation)
+  const res = await fetch("https://api-inference.huggingface.co/models/mistralai/Mixtral-8x7B-Instruct-v0.1", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ inputs: prompt, parameters: { max_new_tokens: 1500, return_full_text: false } })
+  });
+  if (!res.ok) throw new Error("HF failed: " + await res.text());
+  const json = await res.json();
+  let text = Array.isArray(json) ? json[0].generated_text : json.generated_text;
+  return text;
+}
+
+// 3. GEMINI API (Agent 3: UI Engineer & Fallback)
+// With retry logic for 503 errors
+async function callGemini(apiKey: string, prompt: string, retries: number = 3, isJson: boolean = false): Promise<string> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      const text = await gemini(geminiKey, buildPrompt, imageBase64);
-      const parsed = parseJSON(text);
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: isJson ? "application/json" : "text/plain" }
+        })
+      });
+      
+      // Handle 503 with retry
+      if (res.status === 503) {
+        if (attempt < retries) {
+          const waitTime = Math.pow(2, attempt - 1) * 2000; // 2s, 4s, 8s
+          console.warn(`Gemini 503 (attempt ${attempt}/${retries}). Waiting ${waitTime}ms...`);
+          await sleep(waitTime);
+          continue;
+        } else {
+          throw new Error(`Gemini API error (503): Service unavailable after ${retries} retries`);
+        }
+      }
+      
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(`Gemini API error (${res.status}): ${errorText}`);
+      }
+      
+      const json = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      
+      if (!text) {
+        console.error("Gemini response structure:", JSON.stringify(json).substring(0, 500));
+        throw new Error("Gemini returned empty or malformed response");
+      }
+      
+      return text;
+    } catch (error) {
+      if (attempt === retries) throw error;
+      // Continue to next retry
+    }
+  }
+  
+  throw new Error("Gemini API: All retries exhausted");
+}
 
-      if (parsed?.files) return parsed.files;
+// 4. MISTRAL API (Agent 4: Logic Coder)
+async function callMistral(apiKey: string, prompt: string, isJson: boolean = false): Promise<string> {
+  const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "mistral-small-latest",
+      messages: [{ role: "user", content: prompt }],
+      ...(isJson ? { response_format: { type: "json_object" } } : {})
+    })
+  });
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`Mistral API error (${res.status}): ${errorText}`);
+  }
+  const json = await res.json();
+  const text = json?.choices?.[0]?.message?.content;
+  if (!text) throw new Error("Mistral returned empty response");
+  return text;
+}
 
-    } catch {}
-
-    await sleep(1000);
+/** =========================
+ * 4-AGENT WORKFLOW
+ * ========================= */
+async function generate4AgentTeam({ prompt, keys, siteType, lang, color, theme }: any) {
+  // Validate required inputs
+  if (!prompt || prompt.trim() === "") {
+    console.error("Empty prompt provided to generate4AgentTeam");
+    throw new Error("Prompt cannot be empty");
   }
 
-  // 🔁 fallback → mistral
-  if (mistralKey) {
-    try {
-      // Mistral fallback doesn't support our base64 image passing in this simple setup
-      const text = await mistral(mistralKey, buildPrompt);
-      const parsed = parseJSON(text);
-      if (parsed?.files) return parsed.files;
-    } catch {}
+  if (!keys.gemini) {
+    console.error("Missing GEMINI_API_KEY - required for all fallbacks");
+    throw new Error("Missing GEMINI_API_KEY");
   }
 
-  return fallbackFiles();
+  console.log("Starting 4-Agent Team. Prompt:", prompt.substring(0, 100), "...");
+  
+  // ==========================================
+  // AGENT 1: THE VISIONARY (GROQ)
+  // ==========================================
+  const visionaryPrompt = `
+User Request: "${prompt}"
+Category: ${siteType}
+Language: ${lang}
+Theme: ${theme !== 'auto' ? theme : 'Modern'}
+Primary Color: ${color !== 'auto' ? color : 'AI Choice'}
+
+Task: Create a highly detailed Business & Design Plan for a multi-page website.
+If the request is short, invent a premium brand name, a color palette (with hex codes), and an engaging concept.
+You MUST define at least 3 pages (e.g., Home, Detail/About, Privacy Policy).
+For each page, list the exact sections, features, and marketing copy needed.
+Output ONLY the detailed plan in plain text. Do not output JSON.`;
+
+  console.log("Agent 1 (Visionary) running...");
+  let businessPlan = "";
+  try { 
+    if (keys.groq) {
+      businessPlan = await callGroq(keys.groq, visionaryPrompt);
+      console.log("Agent 1 (Visionary) SUCCESS - Generated", businessPlan.length, "chars");
+    } else {
+      throw new Error("No Groq key");
+    }
+  } catch(e) { 
+    console.warn("Agent 1 (Visionary) failed, using Gemini fallback:", e);
+    businessPlan = await callGemini(keys.gemini, visionaryPrompt);
+    console.log("Agent 1 Gemini fallback SUCCESS - Generated", businessPlan.length, "chars");
+  }
+
+  // ==========================================
+  // AGENT 2: THE ARCHITECT (HF / MISTRAL)
+  // ==========================================
+  const architectPrompt = `
+You are a Software Architect. Analyze this Business Plan:
+${businessPlan}
+
+Task: Output a STRICT JSON object representing the HTML Single Page Application (SPA) structure.
+Requirements: 
+- We are building a SPA where all pages are inside one HTML file using <section id="page-name">.
+- The JSON must define the "navigation" links and the "sections" (pages) with their inner components.
+Output ONLY valid JSON like this:
+{ "navigation": ["home", "detail", "privacy"], "pages": { "home": ["hero", "features"], "detail": ["content"], "privacy": ["text"] } }`;
+
+  console.log("Agent 2 (Architect) running...");
+  let structureJSON = "";
+  try { 
+    if (keys.mistral) {
+      structureJSON = await callMistral(keys.mistral, architectPrompt);
+      console.log("Agent 2 (Architect) SUCCESS - Generated", structureJSON.length, "chars");
+    } else {
+      throw new Error("No Mistral key");
+    }
+  } catch(e) { 
+    console.warn("Agent 2 (Architect) failed, using Gemini fallback:", e);
+    structureJSON = await callGemini(keys.gemini, architectPrompt, 3, true);
+    console.log("Agent 2 Gemini fallback SUCCESS - Generated", structureJSON.length, "chars");
+  }
+
+  // AGENT 3: THE UI ENGINEER (GEMINI + MISTRAL fallback)
+  // ==========================================
+const uiPrompt = `
+You are an Elite Frontend UI Engineer & Web Designer.
+Business Plan:
+${businessPlan}
+
+Structure Plan:
+${structureJSON}
+
+Task: Build the "index.html" and "styles.css" for this website.
+Critical Requirements:
+1. MULTI-PAGE SPA: Generate all pages defined in the Structure Plan as separate <section id="page-[name]"> elements inside index.html. 
+2. HIDDEN PAGES: Only the main 'home' section should be visible by default. Add the 'hidden' class to all other page sections.
+3. NAVIGATION: Create a beautiful top navbar (with a hamburger menu for mobile) and a footer. The links MUST have attributes like data-target="page-[name]" so the JS engineer can make them work. The hamburger button MUST have id="mobile-menu-btn" and the mobile menu container MUST have id="mobile-menu".
+4. PROFESSIONAL HERO SECTION: The homepage MUST have an incredibly impressive, modern, and professional Hero section. Use dynamic Tailwind gradients, glassmorphism, beautiful typography, and high-quality placeholder images (use generic URLs like https://images.unsplash.com/photo-1497215728101-856f4ea42174?q=80&w=1600&auto=format&fit=crop). DO NOT use basic solid colors or look like a cheap template.
+5. FLAWLESS HTML: Ensure absolutely perfect HTML syntax. You MUST include proper <!DOCTYPE html>, <html>, <head>, and <body> tags. You MUST properly close all tags including </body> and </html> at the very end. DO NOT leave broken inline styles or unclosed quotes. DO NOT put any JavaScript in this HTML.
+6. PREMIUM UI: Use Tailwind CSS classes heavily via CDN. Make it look stunning, premium, and fully responsive on all devices.
+Language: ${lang}
+
+Output STRICTLY as a JSON object:
+{
+  "index.html": "<!DOCTYPE html>...",
+  "styles.css": "..."
+}
+`;
+  console.log("Agent 3 (UI Engineer) running...");
+  let uiCode = { "index.html": "", "styles.css": "" };
+  try {
+    // Try Mistral first (Requested by User)
+    let rawUI = "";
+    try {
+      if (!keys.mistral) throw new Error("Missing Mistral API key");
+      rawUI = await callMistral(keys.mistral, uiPrompt, true);
+      console.log("Agent 3 (Mistral) received response, length:", rawUI.length);
+    } catch(mistralError) {
+      console.warn("Agent 3: Mistral failed, trying Gemini fallback:", mistralError);
+      rawUI = await callGemini(keys.gemini, uiPrompt, 3, true);
+      console.log("Agent 3 (Gemini fallback) received response, length:", rawUI.length);
+    }
+    
+    const parsedUI = parseJSON(rawUI);
+    if (!parsedUI) {
+      console.error("Agent 3: Failed to parse JSON. Raw response preview:", rawUI.substring(0, 200));
+      throw new Error("Agent 3: Invalid JSON response");
+    }
+    
+    if (!parsedUI["index.html"]) {
+      console.error("Agent 3: Missing index.html in parsed JSON. Keys:", Object.keys(parsedUI));
+      throw new Error("Agent 3: Missing index.html in response");
+    }
+    
+    uiCode = parsedUI;
+    console.log("Agent 3 (UI Engineer) SUCCESS - Generated HTML:", uiCode["index.html"]?.length || 0, "chars, CSS:", uiCode["styles.css"]?.length || 0, "chars");
+  } catch(e) { 
+    console.error("Agent 3 (UI Engineer) FAILED:", e); 
+    return fallbackFiles(String(e));
+  }
+
+  if (!uiCode["index.html"]) {
+    console.error("Agent 3: uiCode.index.html is empty after parsing");
+    return fallbackFiles("Agent 3: uiCode.index.html is empty after parsing");
+  }
+
+  // ==========================================
+  // AGENT 4: THE LOGIC CODER (MISTRAL / GEMINI)
+  // ==========================================
+  const logicPrompt = `
+You are an Elite JavaScript Engineer.
+Business Plan Context: ${businessPlan.substring(0, 800)}...
+
+Here is the HTML generated by the UI Engineer:
+\`\`\`html
+${uiCode["index.html"]}
+\`\`\`
+
+Task: Write the "script.js" file to make this Single Page Application (SPA) fully interactive.
+Critical Requirements:
+1. MULTI-PAGE ROUTING: Write logic to listen for clicks on all navbar and footer links that have a data-target attribute (e.g. data-target="page-about"). Hide all <section> pages (sections with IDs starting with "page-") and remove the 'hidden' class from the target section. Scroll to top.
+2. HAMBURGER MENU: Write robust logic to toggle the mobile menu. Find the button (e.g., id="mobile-menu-btn") and toggle the visibility of the mobile menu container (e.g., id="mobile-menu"). Ensure it works flawlessly on mobile devices.
+3. BUTTONS: Every <button> or <a> tag in the HTML MUST do something when clicked (e.g., show an alert("Coming soon!"), open a modal). NO DEAD CLICKS.
+4. Output ONLY valid JavaScript code. Do not wrap in markdown \`\`\`javascript blocks. Just raw JS code.
+`;
+  console.log("Agent 4 (Logic Coder) running...");
+  let jsCode = "";
+  try { 
+    // Try Gemini first (better context window for full HTML)
+    try {
+      jsCode = await callGemini(keys.gemini, logicPrompt);
+      console.log("Agent 4 (Gemini) received raw response, length:", jsCode.length);
+    } catch(geminiError) {
+      console.warn("Agent 4: Gemini failed, trying Mistral fallback:", geminiError);
+      if (keys.mistral) {
+        jsCode = await callMistral(keys.mistral, logicPrompt);
+        console.log("Agent 4 (Mistral fallback) received raw response, length:", jsCode.length);
+      } else {
+        throw geminiError;
+      }
+    }
+    
+    jsCode = jsCode.replace(/\`\`\`(javascript|js)?/gi, "").replace(/\`\`\`/g, "").trim();
+    console.log("Agent 4 (Logic Coder) SUCCESS - Generated", jsCode.length, "chars");
+  } catch(e) { 
+    console.error("Agent 4 (Logic Coder) FAILED:", e);
+    jsCode = "";
+  }
+
+  const result = {
+    "index.html": uiCode["index.html"],
+    "styles.css": uiCode["styles.css"],
+    "script.js": jsCode || "console.log('JS loaded');"
+  };
+  
+  console.log("4-Agent Team complete. Generated files:", Object.keys(result).join(", "));
+  return result;
 }
 
 /** =========================
  * SERVER
- ========================= */
+ * ========================= */
 Deno.serve(async (req) => {
-
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
     const body = await req.json();
+    
+    const keys = {
+      gemini: Deno.env.get("GEMINI_API_KEY"),
+      mistral: Deno.env.get("MISTRAL_API_KEY"),
+      groq: Deno.env.get("GROQ_API_KEY"),
+      hf: Deno.env.get("HUGGINGFACE_API_KEY")
+    };
 
-    const {
-      prompt = "",
-      mode = "chat", // chat | vision
-      siteType = "landing",
-      dbEnabled = false,
-      dbNote = "",
-      lang = "th",
-      imageBase64,
-      color = "auto",
-      theme = "auto"
-    } = body;
+    if (!keys.gemini) throw new Error("Missing GEMINI_API_KEY");
 
-    const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    const mistralKey = Deno.env.get("MISTRAL_API_KEY");
-
-    if (!geminiKey) throw new Error("Missing GEMINI_API_KEY");
-
-    const files = await generateWithRetry({
-      prompt,
-      geminiKey,
-      mistralKey,
-      mode,
-      siteType,
-      dbEnabled,
-      dbNote,
-      lang,
-      imageBase64,
-      color,
-      theme
+    const files = await generate4AgentTeam({
+      prompt: body.prompt || "",
+      keys: keys,
+      siteType: body.siteType || "landing",
+      lang: body.lang || "th",
+      color: body.color || "auto",
+      theme: body.theme || "auto"
     });
 
     return new Response(JSON.stringify({ files }), {
@@ -364,11 +364,17 @@ Deno.serve(async (req) => {
     });
 
   } catch (err) {
-    return new Response(JSON.stringify({
-      error: String(err)
+    const errorMsg = String(err instanceof Error ? err.message : err);
+    const errorStack = err instanceof Error ? err.stack : "";
+    console.error("GENERATION FAILED:", errorMsg);
+    console.error("Stack:", errorStack);
+    
+    return new Response(JSON.stringify({ 
+      error: errorMsg,
+      details: errorStack
     }), {
       status: 500,
-      headers: corsHeaders
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
   }
 });

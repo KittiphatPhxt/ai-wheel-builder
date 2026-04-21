@@ -556,24 +556,7 @@ const Builder = () => {
     }
   };
 
-  const save = async () => {
-    if (!user || !files) return;
-    const { error } = await supabase.from("sites").insert({
-      user_id: user.id,
-      title: title.trim() || (lang === "th" ? "เว็บไซต์ใหม่" : "New site"),
-      description: prompt.slice(0, 200),
-      html: mergedHtml,
-      files: files as unknown as Record<string, string>,
-      mode,
-    });
-    if (error) toast.error(error.message);
-    else
-      toast.success(
-        lang === "th"
-          ? "💾 บันทึกใน My Projects แล้ว"
-          : "💾 Saved to My Projects",
-      );
-  };
+
 
   if (authLoading || (user && !profile)) {
     return (
@@ -913,7 +896,7 @@ const Builder = () => {
                   onValueChange={(v) => setView(v as typeof view)}
                   className="flex-1 min-w-0"
                 >
-                  <TabsList className="glass h-8">
+                  <TabsList className="glass h-auto min-h-8 flex-wrap justify-start">
                     <TabsTrigger value="preview" className="h-6 px-2 text-xs">
                       <Eye className="h-3.5 w-3.5 mr-1" />
                       Preview
@@ -935,10 +918,14 @@ const Builder = () => {
                 {files && !generating && (
                   <Button
                     size="sm"
-                    onClick={save}
-                    className="bg-success text-success-foreground hover:opacity-90"
+                    onClick={() => {
+                      const blob = new Blob([mergedHtml], { type: 'text/html' });
+                      const url = URL.createObjectURL(blob);
+                      window.open(url, '_blank');
+                    }}
+                    className="bg-primary text-primary-foreground hover:opacity-90"
                   >
-                    <Save className="h-4 w-4 mr-1.5" /> {t("builder_save")}
+                    <Eye className="h-4 w-4 mr-1.5" /> {lang === 'th' ? 'ดูแบบเต็มหน้าจอ' : 'Full Preview'}
                   </Button>
                 )}
               </div>
@@ -1013,19 +1000,21 @@ const Builder = () => {
               <Sparkles className="h-5 w-5" />
               {lang === "th" ? "ยินดีต้อนรับสู่โหมดเบต้า (Beta) 🚀" : "Welcome to Beta Mode 🚀"}
             </DialogTitle>
-            <DialogDescription className="text-foreground/80 pt-2 space-y-2">
-              <p>
-                {lang === "th" 
-                  ? "ระบบ AI Builder ยังอยู่ในช่วงกำลังพัฒนาและเรียนรู้อย่างต่อเนื่อง บางครั้งอาจจะมีความล่าช้า หรือเกิด Error ได้บ้าง (เช่น โค้ดขาดหาย หรือแสดงผลเพี้ยน)" 
-                  : "The AI Builder is currently in active development. You might occasionally experience delays or errors (e.g., missing code or visual glitches)."}
-              </p>
-              <div className="bg-primary/10 p-3 rounded-lg border border-primary/20 mt-2">
-                <span className="font-semibold text-primary">{lang === "th" ? "💡 คำแนะนำ:" : "💡 Recommendations:"}</span>
-                <ul className="list-disc pl-4 mt-1 space-y-1 text-xs text-foreground/80">
-                  <li>{lang === "th" ? "หากหน้าเว็บออกมาว่างเปล่า ให้ลองกดสร้างใหม่อีกครั้ง" : "If the generated site is blank, try generating again."}</li>
-                  <li>{lang === "th" ? "การเปิดฟีเจอร์ Mock Database จะใช้เวลาประมวลผลนานกว่าปกติ" : "Enabling Mock Database requires significantly more processing time."}</li>
-                  <li>{lang === "th" ? "คุณสามารถดูเคล็ดลับการพิมพ์ Prompt ได้ในกล่องคำแนะนำด้านบน" : "Check the prompt guide box above for the best results."}</li>
-                </ul>
+            <DialogDescription asChild className="text-foreground/80 pt-2 space-y-2">
+              <div>
+                <p>
+                  {lang === "th" 
+                    ? "ระบบ AI Builder ยังอยู่ในช่วงกำลังพัฒนาและเรียนรู้อย่างต่อเนื่อง บางครั้งอาจจะมีความล่าช้า หรือเกิด Error ได้บ้าง (เช่น โค้ดขาดหาย หรือแสดงผลเพี้ยน)" 
+                    : "The AI Builder is currently in active development. You might occasionally experience delays or errors (e.g., missing code or visual glitches)."}
+                </p>
+                <div className="bg-primary/10 p-3 rounded-lg border border-primary/20 mt-2">
+                  <span className="font-semibold text-primary">{lang === "th" ? "💡 คำแนะนำ:" : "💡 Recommendations:"}</span>
+                  <ul className="list-disc pl-4 mt-1 space-y-1 text-xs text-foreground/80">
+                    <li>{lang === "th" ? "หากหน้าเว็บออกมาว่างเปล่า ให้ลองกดสร้างใหม่อีกครั้ง" : "If the generated site is blank, try generating again."}</li>
+                    <li>{lang === "th" ? "การเปิดฟีเจอร์ Mock Database จะใช้เวลาประมวลผลนานกว่าปกติ" : "Enabling Mock Database requires significantly more processing time."}</li>
+                    <li>{lang === "th" ? "คุณสามารถดูเคล็ดลับการพิมพ์ Prompt ได้ในกล่องคำแนะนำด้านบน" : "Check the prompt guide box above for the best results."}</li>
+                  </ul>
+                </div>
               </div>
             </DialogDescription>
           </DialogHeader>

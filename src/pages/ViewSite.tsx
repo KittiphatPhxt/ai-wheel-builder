@@ -12,28 +12,39 @@ interface PublicSite {
   is_public: boolean;
 }
 
-const ViewSite = () => {
-  const { id } = useParams<{ id: string }>();
+interface ViewSiteProps {
+  subdomain?: string;
+}
+
+const ViewSite = ({ subdomain }: ViewSiteProps) => {
+  // If not rendered via subdomain, try to get ID from router params
+  const params = useParams<{ id: string }>();
+  const id = params.id;
+  
+  const siteIdOrSubdomain = subdomain || id;
+
   const [site, setSite] = useState<PublicSite | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [iframeKey, setIframeKey] = useState(0);
 
   useEffect(() => {
-    if (!id) return;
+    if (!siteIdOrSubdomain) return;
     let alive = true;
     (async () => {
       try {
-        const { data, error } = await supabase
-          .from('sites')
-          .select('id, title, html, files, is_public')
-          .eq('id', id)
-          .maybeSingle();
+        let query = supabase.from('sites').select('id, title, html, files, is_public');
+        
+        if (subdomain) {
+          query = query.eq('subdomain', subdomain);
+        } else {
+          query = query.eq('id', id!);
+        }
+
+        const { data, error } = await query.maybeSingle();
         if (!alive) return;
         if (error || !data) {
           setError('not_found');
-        } else if (!data.is_public) {
-          setError('private');
         } else {
           setSite(data as unknown as PublicSite);
           document.title = `${data.title} · AI Web-Builder`;
@@ -46,7 +57,7 @@ const ViewSite = () => {
       }
     })();
     return () => { alive = false; };
-  }, [id]);
+  }, [siteIdOrSubdomain, subdomain, id]);
 
   const renderHtml = useMemo(() => {
     if (!site) return '';
@@ -66,12 +77,10 @@ const ViewSite = () => {
       <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-8 text-center animate-page-enter">
         <Sparkles className="h-10 w-10 text-primary mb-4" />
         <h1 className="font-display text-2xl font-bold">
-          {error === 'private' ? 'This site is private' : 'Site not found'}
+          Site not found
         </h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          {error === 'private'
-            ? 'The owner has not made this site public.'
-            : 'The link may be expired or the site was deleted.'}
+          The link may be expired or the site was deleted.
         </p>
         <a href="/" className="mt-6 text-sm text-primary-glow underline">← Back to home</a>
       </div>

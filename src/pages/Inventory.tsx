@@ -20,6 +20,7 @@ interface Site {
   is_public: boolean;
   published_at: string | null;
   created_at: string;
+  subdomain: string | null;
 }
 
 const Inventory = () => {
@@ -29,6 +30,10 @@ const Inventory = () => {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  
+  const [domainSite, setDomainSite] = useState<Site | null>(null);
+  const [subdomainInput, setSubdomainInput] = useState("");
+  const [savingDomain, setSavingDomain] = useState(false);
 
   const load = async () => {
     if (!user) return;
@@ -66,11 +71,58 @@ const Inventory = () => {
     else { toast.success(lang === 'th' ? 'ลบแล้ว' : 'Deleted'); load(); }
   };
 
-  const publicUrl = (id: string) => `${window.location.origin}/view/${id}`;
+  const publicUrl = (s: Site) => {
+    if (s.subdomain) {
+      const protocol = window.location.protocol;
+      let host = window.location.host;
+      if (host.startsWith('www.')) host = host.substring(4);
+      return `${protocol}//${s.subdomain}.${host}`;
+    }
+    return `${window.location.origin}/view/${s.id}`;
+  };
 
   const copyLink = async (s: Site) => {
-    await navigator.clipboard.writeText(publicUrl(s.id));
+    await navigator.clipboard.writeText(publicUrl(s));
     toast.success(lang === 'th' ? '📋 คัดลอกลิงก์แล้ว' : '📋 Link copied');
+  };
+
+  const saveDomain = async () => {
+    if (!domainSite) return;
+    if (subdomainInput && !/^[a-z0-9-]+$/.test(subdomainInput)) {
+      toast.error(lang === 'th' ? 'โดเมนต้องเป็นตัวพิมพ์เล็ก ตัวเลข และขีดกลางเท่านั้น' : 'Domain must be lowercase letters, numbers, and hyphens only');
+      return;
+    }
+    
+    setSavingDomain(true);
+    
+    if (subdomainInput && subdomainInput !== domainSite.subdomain) {
+      const { data: existing } = await supabase
+        .from('sites')
+        .select('id')
+        .eq('subdomain', subdomainInput)
+        .neq('id', domainSite.id)
+        .maybeSingle();
+        
+      if (existing) {
+        toast.error(lang === 'th' ? 'โดเมนนี้มีผู้ใช้งานแล้ว โปรดเลือกชื่ออื่น' : 'This domain is already taken');
+        setSavingDomain(false);
+        return;
+      }
+    }
+
+    const { error } = await supabase
+      .from('sites')
+      .update({ subdomain: subdomainInput || null })
+      .eq('id', domainSite.id);
+
+    if (error) {
+      toast.error(error.message);
+    } else {
+      toast.success(lang === 'th' ? 'บันทึกโดเมนสำเร็จ' : 'Domain saved successfully');
+      load();
+      setDomainSite(null);
+    }
+    setSavingDomain(false);
   };
 
   const copyCode = async (s: Site) => {
@@ -146,48 +198,25 @@ const Inventory = () => {
               </div>
               <p className="text-xs text-muted-foreground line-clamp-2 mt-1 flex-1">{s.description}</p>
 
-              <div className="grid grid-cols-2 gap-1.5 mt-3">
-                <Button size="sm" variant="outline" onClick={() => setPreviewHtml(renderHtml(s))}>
-                  <Eye className="h-3.5 w-3.5 mr-1" /> {t('builder_preview')}
+              <div className="grid grid-cols-2 gap-2 mt-4">
+                <Button size="sm" variant="outline" className="bg-white/5 hover:bg-white/10 border-white/10" onClick={() => setPreviewHtml(renderHtml(s))}>
+                  <Eye className="h-3.5 w-3.5 mr-1.5" /> {t('builder_preview')}
                 </Button>
-                <Button
-                  size="sm"
-                  onClick={() => togglePublic(s)}
-                  disabled={busy === s.id}
-                  className={s.is_public ? 'bg-success text-success-foreground' : 'bg-primary text-primary-foreground'}
-                >
-                  {busy === s.id
-                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    : s.is_public
-                      ? <><Globe className="h-3.5 w-3.5 mr-1" /> {t('project_unpublish')}</>
-                      : <><Lock className="h-3.5 w-3.5 mr-1" /> {t('project_publish')}</>}
+                <Button size="sm" variant="outline" className="bg-primary/10 hover:bg-primary/20 border-primary/20 text-primary" asChild>
+                  <a href={publicUrl(s)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> {t('project_open')}
+                  </a>
                 </Button>
-              </div>
-
-              {s.is_public && (
-                <div className="grid grid-cols-2 gap-1.5 mt-1.5">
-                  <Button size="sm" variant="outline" onClick={() => copyLink(s)}>
-                    <Copy className="h-3.5 w-3.5 mr-1" /> {t('project_copy_link')}
-                  </Button>
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={publicUrl(s.id)} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-3.5 w-3.5 mr-1" /> {t('project_open')}
-                    </a>
-                  </Button>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-1.5 mt-1.5">
-                <Button size="sm" variant="outline" onClick={() => copyCode(s)}>
-                  <Copy className="h-3.5 w-3.5 mr-1" /> {t('project_copy_code')}
+                <Button size="sm" variant="outline" className="bg-white/5 hover:bg-white/10 border-white/10" onClick={() => copyLink(s)}>
+                  <Copy className="h-3.5 w-3.5 mr-1.5" /> {t('project_copy_link')}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => download(s)} disabled={busy === s.id}>
-                  <Download className="h-3.5 w-3.5 mr-1" /> {t('project_download')}
+                <Button size="sm" variant="outline" className="bg-white/5 hover:bg-white/10 border-white/10" onClick={() => download(s)} disabled={busy === s.id}>
+                  <Download className="h-3.5 w-3.5 mr-1.5" /> {t('project_download')}
                 </Button>
               </div>
-              <div className="grid grid-cols-1 gap-1.5 mt-1.5">
-                <Button size="sm" variant="outline" onClick={() => remove(s)} className="text-destructive hover:text-destructive">
-                  <Trash2 className="h-3.5 w-3.5 mr-1" /> {t('project_delete')}
+              <div className="mt-2">
+                <Button size="sm" variant="outline" className="w-full bg-destructive/10 hover:bg-destructive/20 border-destructive/20 text-destructive hover:text-destructive" onClick={() => remove(s)}>
+                  <Trash2 className="h-3.5 w-3.5 mr-1.5" /> {t('project_delete')}
                 </Button>
               </div>
             </div>
@@ -209,8 +238,61 @@ const Inventory = () => {
       </div>
 
       <Dialog open={!!previewHtml} onOpenChange={(v) => !v && setPreviewHtml(null)}>
-        <DialogContent className="max-w-5xl h-[80vh] p-0 overflow-hidden glass-strong">
-          {previewHtml && <iframe srcDoc={previewHtml} title="preview" className="w-full h-full bg-white" sandbox="allow-scripts" />}
+        <DialogContent className="max-w-5xl h-[80vh] p-0 overflow-hidden glass-strong border-white/10">
+          {previewHtml && <iframe srcDoc={previewHtml} title="preview" className="w-full h-full bg-white" sandbox="allow-scripts allow-same-origin" />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!domainSite} onOpenChange={(v) => !v && setDomainSite(null)}>
+        <DialogContent className="glass-strong border-primary/20 max-w-[95vw] sm:max-w-md p-5 sm:p-6 rounded-2xl">
+          <div className="space-y-5 sm:space-y-6">
+            <div className="flex flex-col items-center text-center space-y-2 mt-2">
+              <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-2 shadow-[0_0_20px_rgba(var(--primary),0.3)]">
+                <Globe className="h-6 w-6 text-primary" />
+              </div>
+              <h2 className="text-2xl font-bold font-display text-gradient">
+                {lang === 'th' ? 'ตั้งค่า Subdomain' : 'Set Subdomain'}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {lang === 'th' 
+                  ? 'สร้างลิงก์เว็บไซต์ที่จำง่ายด้วยซับโดเมนของคุณเอง (ตัวพิมพ์เล็ก ตัวเลข และ - เท่านั้น)' 
+                  : 'Create a memorable link with your own subdomain (lowercase, numbers, and - only).'}
+              </p>
+            </div>
+            
+            <div className="flex flex-col gap-1.5 w-full">
+              <label className="text-xs text-muted-foreground ml-1 uppercase tracking-wider font-semibold">
+                {lang === 'th' ? 'ชื่อลิงก์ของคุณ' : 'Your Link Name'}
+              </label>
+              <div className="relative flex items-center overflow-hidden rounded-xl border border-white/10 bg-black/40 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all">
+                <div className="pl-3 sm:pl-4 pr-1 py-3.5 flex items-center pointer-events-none bg-white/5 border-r border-white/10">
+                  <span className="text-muted-foreground sm:text-sm text-xs font-mono">https://</span>
+                </div>
+                <input 
+                  type="text" 
+                  value={subdomainInput} 
+                  onChange={(e) => setSubdomainInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  placeholder="my-store"
+                  className="bg-transparent border-none outline-none flex-1 font-mono text-primary text-base sm:text-sm w-full min-w-[60px] px-3 py-3.5"
+                />
+                <div className="pr-3 sm:pr-4 pl-2 py-3.5 flex items-center pointer-events-none bg-white/5 border-l border-white/10">
+                  <span className="text-muted-foreground sm:text-sm text-xs font-mono truncate max-w-[80px] sm:max-w-[150px]">
+                    .{window.location.host.replace(/^www\./, '')}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <Button variant="ghost" className="flex-1 border border-white/10 hover:bg-white/5" onClick={() => setDomainSite(null)} disabled={savingDomain}>
+                {lang === 'th' ? 'ยกเลิก' : 'Cancel'}
+              </Button>
+              <Button onClick={saveDomain} disabled={savingDomain} className="flex-1 bg-gradient-hero text-primary-foreground border-0 shadow-lg shadow-primary/20">
+                {savingDomain && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {lang === 'th' ? 'บันทึกโดเมน' : 'Save Domain'}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </AppShell>

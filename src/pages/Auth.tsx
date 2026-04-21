@@ -322,7 +322,7 @@ const AuthPage = () => {
                   </div>
                 )}
 
-                {mode === 'signup' && (
+                {(mode === 'signup' && (emailSendCount > 0 || cooldownRemaining > 0)) && (
                   <Alert className={`border-amber-500/50 bg-amber-500/10 text-foreground [&>svg]:text-amber-500 ${cooldownRemaining > 0 ? 'border-red-500/50 bg-red-500/10 [&>svg]:text-red-500' : ''} ${emailSendCount >= 5 ? 'border-red-500/50 bg-red-500/10 [&>svg]:text-red-500' : ''}`}>
                     <Mail className="h-4 w-4" />
                     <AlertTitle className="text-sm">
@@ -357,7 +357,7 @@ const AuthPage = () => {
                   </Alert>
                 )}
 
-                {mode === 'reset' && (
+                {(mode === 'reset' && (emailSendCount > 0 || cooldownRemaining > 0)) && (
                   <Alert className={`border-amber-500/50 bg-amber-500/10 text-foreground [&>svg]:text-amber-500 ${cooldownRemaining > 0 ? 'border-red-500/50 bg-red-500/10 [&>svg]:text-red-500' : ''} ${emailSendCount >= 5 ? 'border-red-500/50 bg-red-500/10 [&>svg]:text-red-500' : ''}`}>
                     <Mail className="h-4 w-4" />
                     <AlertTitle className="text-sm">

@@ -23,41 +23,70 @@ import ViewSite from "./pages/ViewSite.tsx";
 
 const queryClient = new QueryClient();
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <LanguageProvider>
-      <AuthProvider>
-        <TooltipProvider>
-          <WelcomeGate />
-          <Toaster />
-          <Sonner position="top-center" theme="dark" richColors closeButton />
-          <BrowserRouter
-            future={{
-              v7_startTransition: true,
-              v7_relativeSplatPath: true,
-            }}
-          >
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/auth" element={<AuthPage />} />
-              <Route path="/builder" element={<ProtectedRoute><Builder /></ProtectedRoute>} />
-              <Route path="/wheels" element={<ProtectedRoute><Wheels /></ProtectedRoute>} />
-              <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
-              <Route path="/projects" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
-              <Route path="/topup" element={<ProtectedRoute><Topup /></ProtectedRoute>} />
-              <Route path="/admin" element={<ProtectedRoute adminOnly><Admin /></ProtectedRoute>} />
-              <Route path="/view/:id" element={<ViewSite />} />
-              <Route path="/guide" element={<Guide />} />
-              <Route path="/terms" element={<Terms />} />
-              <Route path="/privacy" element={<Privacy />} />
-              <Route path="/about" element={<About />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </BrowserRouter>
-        </TooltipProvider>
-      </AuthProvider>
-    </LanguageProvider>
-  </QueryClientProvider>
-);
+// Detect subdomain logic
+const getSubdomain = () => {
+  const hostname = window.location.hostname;
+  if (hostname === 'localhost' || hostname.startsWith('127.0.0.1')) return null;
+  const parts = hostname.split('.');
+  
+  // If it's something like mysite.domain.com, parts.length > 2
+  // Or for local testing: mysite.localhost (len 2)
+  if (parts.length >= 2) {
+    const subdomain = parts[0];
+    if (subdomain !== 'www' && subdomain !== 'localhost' && subdomain !== 'app' && subdomain !== 'ai-wheel-builder') {
+      return subdomain;
+    }
+  }
+  return null;
+};
+
+const subdomain = getSubdomain();
+
+const App = () => {
+  if (subdomain) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <ViewSite subdomain={subdomain} />
+      </QueryClientProvider>
+    );
+  }
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LanguageProvider>
+        <AuthProvider>
+          <TooltipProvider>
+            <WelcomeGate />
+            <Toaster />
+            <Sonner position="top-center" theme="dark" richColors closeButton />
+            <BrowserRouter
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route path="/builder" element={<ProtectedRoute><Builder /></ProtectedRoute>} />
+                <Route path="/wheels" element={<ProtectedRoute><Wheels /></ProtectedRoute>} />
+                <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
+                <Route path="/projects" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
+                <Route path="/topup" element={<ProtectedRoute><Topup /></ProtectedRoute>} />
+                <Route path="/admin" element={<ProtectedRoute adminOnly><Admin /></ProtectedRoute>} />
+                <Route path="/view/:id" element={<ViewSite />} />
+                <Route path="/guide" element={<Guide />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="/about" element={<About />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </BrowserRouter>
+          </TooltipProvider>
+        </AuthProvider>
+      </LanguageProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;
