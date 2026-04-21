@@ -29,6 +29,9 @@ const getSubdomain = () => {
   if (hostname === 'localhost' || hostname.startsWith('127.0.0.1')) return null;
   const parts = hostname.split('.');
   
+  // Ignore Vercel default domains
+  if (hostname.endsWith('.vercel.app')) return null;
+
   // If it's something like mysite.domain.com, parts.length > 2
   // Or for local testing: mysite.localhost (len 2)
   if (parts.length >= 2) {
