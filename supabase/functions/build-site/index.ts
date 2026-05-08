@@ -238,11 +238,12 @@ Critical Requirements:
 1. CONVERSION FOCUS: Since this is a ${siteType} landing page, you MUST design it for high conversion. Create prominent Call-To-Action (CTA) buttons, clear typography, and a layout that guides the user's eye down the page.
 2. SCROLLING STRUCTURE: Generate all sections defined in the Structure Plan sequentially inside index.html. DO NOT hide any sections. This is a single scrolling page.
 3. NAVIGATION & MOBILE BOTTOM BAR: Create a beautiful top sticky navbar for DESKTOP ONLY (hidden md:flex). For MOBILE (flex md:hidden), you MUST create a sleek, floating BOTTOM navigation bar (fixed bottom-4 left-4 right-4 z-50 bg-white/90 backdrop-blur-md rounded-2xl shadow-xl flex justify-around items-center py-3 px-4). Use FontAwesome icons (<i class="fa-solid fa-home text-xl"></i>) for mobile links. Both desktop and mobile links MUST use href="#[section-id]". DO NOT create a hamburger menu.
-4. PROFESSIONAL DESIGN & THEME: You MUST strictly follow the requested Theme: ${theme} and Primary Color: ${color}. Hardcode colors using Tailwind (e.g. bg-blue-600). The Hero section MUST be highly professional. Use high-quality Unsplash placeholders.
+4. PROFESSIONAL DESIGN & THEME: You MUST strictly follow the requested Theme: ${theme} and Primary Color: ${color}. Hardcode colors using Tailwind (e.g. bg-blue-600). The Hero section MUST be highly professional.
 5. POPULATE CONTENT: Fill all sections with realistic content from the plan. No 'Lorem Ipsum'. Add rich content like pricing cards or testimonials.
 6. FLAWLESS HTML: Ensure perfect HTML syntax with proper <!DOCTYPE html>, <html>, <head>, and <body> tags.
 7. SPACING & LAYOUT: You MUST use generous padding (e.g., py-16 or py-24) for every section. Use Flexbox or CSS Grid with large gaps (gap-8, gap-12) to separate elements instead of cramming them together. Ensure text is readable with proper line-height (leading-relaxed) and margins (mb-6). For contact sections, footers, or feature lists, use responsive grids (grid-cols-1 md:grid-cols-3) so they don't look squished on mobile. Give iframes or images rounded corners and shadows (rounded-2xl shadow-lg w-full).
-8. STATIC ONLY: You are generating the UI structure only. You are strictly forbidden from writing any <script> tags or adding JavaScript.
+8. DYNAMIC IMAGES: You MUST use context-aware image placeholders. Use the URL format 'https://loremflickr.com/800/600/[keyword]' where [keyword] is a specific English word related to the content of that section (e.g. 'coffee', 'smartphone', 'laptop', 'steak'). DO NOT use the same image URL twice. Every image must have a different, highly relevant keyword.
+9. STATIC ONLY: You are generating the UI structure only. You are strictly forbidden from writing any <script> tags or adding JavaScript.
 
 Language: ${lang}
 
