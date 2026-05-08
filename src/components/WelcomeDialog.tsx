@@ -11,7 +11,7 @@ interface WelcomeDialogProps {
 }
 
 export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +54,15 @@ export function WelcomeDialog({ open, onClose }: WelcomeDialogProps) {
             <div className="text-2xl font-bold">1</div>
             <div className="text-xs text-muted-foreground">{t('tickets_silver')}</div>
           </div>
+        </div>
+
+        <div className="mb-4 p-3 rounded-xl bg-success/10 border border-success/20 text-center animate-pulse-glow">
+          <p className="text-sm font-semibold text-success">
+            {lang === 'th' ? '💡 พิเศษ! แพ็กเกจต้อนรับ 150 บาท' : '💡 Special! 150 THB Welcome Package'}
+          </p>
+          <p className="text-xs text-success/80 mt-1">
+            {lang === 'th' ? 'รับ 500 แต้ม + ตั๋วทอง 1 ใบ + ตั๋วแพลทินัม 1 ใบ (มีเวลา 24 ชม. และอยู่หน้าเติมเครดิต)' : 'Get 500 pts + 1 Gold + 1 Platinum (Valid for 24h in Top-up page)'}
+          </p>
         </div>
 
         <Button onClick={onClose} className="w-full bg-gradient-hero text-primary-foreground border-0">

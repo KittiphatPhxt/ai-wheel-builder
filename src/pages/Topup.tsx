@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLang } from '@/contexts/LanguageContext';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Wallet, Loader2, Upload, CheckCircle2, Sparkles, Crown, ShieldCheck, Zap, Clock, AlertCircle, RefreshCw, Ticket, QrCode, Building2, Copy, ChevronLeft } from 'lucide-react';
+import { Wallet, Loader2, Upload, CheckCircle2, Sparkles, Crown, ShieldCheck, Zap, Clock, AlertCircle, RefreshCw, Ticket, QrCode, Building2, Copy, ChevronLeft, Timer } from 'lucide-react';
 import { toast } from 'sonner';
 import generatePromptPay from 'promptpay-qr';
 import QRCode from 'qrcode';
@@ -18,12 +19,12 @@ const BANK_ACCOUNT_NUMBER = '1863074505';
 const BANK_NAME = 'กสิกรไทย (KBank)';
 
 interface Pkg {
-  id: 'p1' | 'p149' | 'p399' | 'p990';
+  id: 'p149' | 'p150' | 'p399' | 'p990';
   amount: number;
   points: number;
   gold: number;
   platinum: number;
-  badgeKey: 'topup_test' | 'topup_starter' | 'topup_popular' | 'topup_pro';
+  badgeKey: 'topup_test' | 'topup_starter' | 'topup_popular' | 'topup_pro' | 'topup_welcome';
   popular?: boolean;
   iconColor: string;
   perks: { key: string; th: string; en: string }[];
@@ -31,12 +32,12 @@ interface Pkg {
 
 const PACKAGES: Pkg[] = [
   {
-    id: 'p1', amount: 1, points: 99, gold: 0, platinum: 0,
-    badgeKey: 'topup_test', iconColor: 'text-secondary',
+    id: 'p150', amount: 150, points: 500, gold: 1, platinum: 1,
+    badgeKey: 'topup_welcome', iconColor: 'text-success',
     perks: [
-      { key: 'p1', th: 'ทดลองระบบ PromptPay', en: 'Test the PromptPay flow' },
-      { key: 'p2', th: 'รับ 99 แต้มทันที', en: 'Instant 99 points' },
-      { key: 'p3', th: 'ปลอดภัยสำหรับทดสอบ', en: 'Safe test payment' },
+      { key: 'p1', th: 'แพ็กเกจต้อนรับสำหรับไอดีใหม่', en: 'Welcome package for new accounts' },
+      { key: 'p2', th: '500 แต้ม + 1 ทอง + 1 แพลทินัม', en: '500 points + 1 Gold + 1 Platinum' },
+      { key: 'p3', th: 'จำกัด 1 ครั้งต่อบัญชี/เครื่อง', en: 'Limit 1 per account/device' },
     ],
   },
   {
@@ -90,8 +91,43 @@ const Topup = () => {
   const { t, lang } = useLang();
   const { user, refreshProfile } = useAuth();
   
-  const [pkgId, setPkgId] = useState<Pkg['id']>('p399');
-  const pkg = useMemo(() => PACKAGES.find((p) => p.id === pkgId)!, [pkgId]);
+  const [welcomeEligible, setWelcomeEligible] = useState<boolean>(false);
+  const [welcomeTimeLeft, setWelcomeTimeLeft] = useState<number>(0);
+  
+  // Calculate remaining time for welcome package
+  useEffect(() => {
+    if (!user || !welcomeEligible) return;
+    const createdAt = new Date(user.created_at).getTime();
+    const endsAt = createdAt + 24 * 60 * 60 * 1000;
+    
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.floor((endsAt - Date.now()) / 1000));
+      setWelcomeTimeLeft(remaining);
+      if (remaining === 0) setWelcomeEligible(false);
+    };
+    
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [user, welcomeEligible]);
+
+  const formatWelcomeCountdown = (seconds: number) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+  
+  const displayedPackages = useMemo(() => {
+    return PACKAGES.filter(p => p.id !== 'p150' || welcomeEligible);
+  }, [welcomeEligible]);
+
+  const [searchParams] = useSearchParams();
+  const [pkgId, setPkgId] = useState<Pkg['id']>(() => {
+    const pkgQuery = searchParams.get('pkg') as Pkg['id'];
+    return (pkgQuery === 'p149' || pkgQuery === 'p150' || pkgQuery === 'p399' || pkgQuery === 'p990') ? pkgQuery : 'p399';
+  });
+  const pkg = useMemo(() => PACKAGES.find((p) => p.id === pkgId) || PACKAGES.find((p) => p.id === 'p399')!, [pkgId]);
   
   const [qrUrl, setQrUrl] = useState<string>('');
   const [history, setHistory] = useState<TopupRow[]>([]);
@@ -107,7 +143,21 @@ const Topup = () => {
 
   useEffect(() => {
     setShowBetaAlert(true);
-  }, []);
+    
+    // Check if eligible for welcome package
+    const checkWelcome = async () => {
+      if (!user) return;
+      try {
+        const { data, error } = await supabase.functions.invoke('check-welcome');
+        if (!error && data?.isEligible) {
+          setWelcomeEligible(true);
+        }
+      } catch (err) {
+        console.error("Failed to check welcome package eligibility", err);
+      }
+    };
+    checkWelcome();
+  }, [user]);
 
   const loadHistory = useCallback(async () => {
     if (!user) return;
@@ -258,6 +308,88 @@ const Topup = () => {
     return <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', m.cls)}>{m.label}</span>;
   };
 
+  const renderPackageCard = (p: Pkg) => {
+    const selected = pkgId === p.id;
+    const cardGlow =
+      p.id === 'p150' ? 'from-success/40 to-success/0'
+      : p.id === 'p149' ? 'from-secondary/30 to-secondary/0'
+      : p.id === 'p399' ? 'from-warning/40 to-warning/0'
+      : 'from-platinum/40 to-platinum/0';
+    return (
+      <div
+        key={p.id}
+        onClick={() => setPkgId(p.id)}
+        role="button"
+        tabIndex={0}
+        className={cn(
+          'relative text-left rounded-3xl p-6 transition-all overflow-hidden group flex flex-col h-full cursor-pointer',
+          'glass-strong border',
+          selected
+            ? 'ring-2 ring-primary glow-primary scale-[1.03] border-primary/40'
+            : p.id === 'p150' 
+              ? 'ring-2 ring-success/40 animate-pulse-glow border-success/40 scale-[1.02]'
+              : 'border-white/10 hover:scale-[1.02] hover:border-white/20',
+          (p.popular || p.id === 'p150') && 'md:-translate-y-2',
+        )}
+      >
+        <div className={cn('absolute -inset-1 bg-gradient-to-br opacity-30 blur-2xl pointer-events-none', cardGlow)} />
+        <div className="relative flex-1">
+          {p.id === 'p150' ? (
+            <div className="flex flex-col gap-2 mb-2">
+              <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold tracking-wider px-3 py-1 rounded-full bg-destructive/15 text-destructive border border-destructive/40 shadow-[0_0_15px_rgba(239,68,68,0.3)] animate-pulse w-fit">
+                {lang === 'th' ? '🔥 ด่วนพิเศษสำหรับลูกค้าใหม่!' : '🔥 Special for New Users!'}
+              </div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider px-3 py-1 rounded-full bg-gradient-to-r from-success/20 to-primary/20 text-success border border-success/30 shadow-[0_0_15px_rgba(34,197,94,0.3)] w-fit">
+                <Timer className="h-3.5 w-3.5 animate-pulse" />
+                {formatWelcomeCountdown(welcomeTimeLeft)}
+              </div>
+            </div>
+          ) : p.popular ? (
+            <div className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-gradient-to-r from-warning to-orange-500 text-warning-foreground shadow-lg animate-pulse-glow">
+              <Crown className="h-3 w-3" /> {t('topup_popular')}
+            </div>
+          ) : (
+            <div className="text-[10px] font-semibold tracking-wider uppercase text-muted-foreground">
+              {p.badgeKey === 'topup_welcome' ? (lang === 'th' ? 'แพ็กเกจต้อนรับ' : 'Welcome') : t(p.badgeKey)}
+            </div>
+          )}
+          <div className={cn("flex items-baseline gap-1", p.id !== 'p150' && "mt-4")}>
+            <span className={cn("font-display font-extrabold text-gradient", p.id === 'p150' ? "text-5xl md:text-6xl drop-shadow-[0_0_15px_rgba(168,85,247,0.5)]" : "text-4xl md:text-5xl")}>
+              ฿{p.amount}
+            </span>
+          </div>
+          <div className="mt-2 text-base font-semibold flex items-center gap-1.5">
+            <Sparkles className={cn('h-4 w-4', p.iconColor)} />
+            {p.points.toLocaleString()} {t('points')}
+          </div>
+          {p.gold > 0 && <div className="text-xs text-gold mt-1">+ {p.gold} {t('tickets_gold')}</div>}
+          {p.platinum > 0 && <div className="text-xs text-platinum mt-1">+ {p.platinum} {t('tickets_platinum')}</div>}
+          <ul className="mt-4 space-y-1.5 text-xs text-muted-foreground">
+            {p.perks.map((perk) => (
+              <li key={perk.key} className="flex items-start gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0 mt-0.5" />
+                <span>{lang === 'th' ? perk.th : perk.en}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        
+        {selected ? (
+          <Button 
+            onClick={(e) => { e.stopPropagation(); handleBuyClick(); }}
+            className="w-full mt-6 bg-gradient-hero text-primary-foreground font-semibold shadow-lg hover:shadow-primary/50 transition-shadow rounded-xl h-12"
+          >
+            {lang === 'th' ? 'กดซื้อแพ็กเกจนี้' : 'Buy Now'}
+          </Button>
+        ) : (
+          <div className="w-full mt-6 text-center text-sm font-semibold py-3 rounded-xl border border-white/15 group-hover:border-primary/40 transition">
+            {lang === 'th' ? 'เลือกแพ็กเกจ' : 'Select Plan'}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <AppShell>
       <div className="container py-10 max-w-6xl">
@@ -272,74 +404,18 @@ const Topup = () => {
           </div>
         </div>
 
-        {/* Package Cards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10 stagger-fade-up">
-          {PACKAGES.map((p) => {
-            const selected = pkgId === p.id;
-            const cardGlow =
-              p.id === 'p149' ? 'from-secondary/30 to-secondary/0'
-              : p.id === 'p399' ? 'from-warning/40 to-warning/0'
-              : 'from-platinum/40 to-platinum/0';
-            return (
-              <div
-                key={p.id}
-                onClick={() => setPkgId(p.id)}
-                role="button"
-                tabIndex={0}
-                className={cn(
-                  'relative text-left rounded-3xl p-6 transition-all overflow-hidden group flex flex-col h-full cursor-pointer',
-                  'glass-strong border',
-                  selected
-                    ? 'ring-2 ring-primary glow-primary scale-[1.03] border-primary/40'
-                    : 'border-white/10 hover:scale-[1.02] hover:border-white/20',
-                  p.popular && 'md:-translate-y-2',
-                )}
-              >
-                <div className={cn('absolute -inset-1 bg-gradient-to-br opacity-30 blur-2xl pointer-events-none', cardGlow)} />
-                <div className="relative flex-1">
-                  {p.popular ? (
-                    <div className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-gradient-to-r from-warning to-orange-500 text-warning-foreground shadow-lg animate-pulse-glow">
-                      <Crown className="h-3 w-3" /> {t('topup_popular')}
-                    </div>
-                  ) : (
-                    <div className="text-[10px] font-semibold tracking-wider uppercase text-muted-foreground">
-                      {t(p.badgeKey)}
-                    </div>
-                  )}
-                  <div className="mt-4 flex items-baseline gap-1">
-                    <span className="text-4xl md:text-5xl font-display font-extrabold text-gradient">฿{p.amount}</span>
-                  </div>
-                  <div className="mt-2 text-base font-semibold flex items-center gap-1.5">
-                    <Sparkles className={cn('h-4 w-4', p.iconColor)} />
-                    {p.points.toLocaleString()} {t('points')}
-                  </div>
-                  {p.gold > 0 && <div className="text-xs text-gold mt-1">+ {p.gold} {t('tickets_gold')}</div>}
-                  {p.platinum > 0 && <div className="text-xs text-platinum mt-1">+ {p.platinum} {t('tickets_platinum')}</div>}
-                  <ul className="mt-4 space-y-1.5 text-xs text-muted-foreground">
-                    {p.perks.map((perk) => (
-                      <li key={perk.key} className="flex items-start gap-2">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0 mt-0.5" />
-                        <span>{lang === 'th' ? perk.th : perk.en}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                
-                {selected ? (
-                  <Button 
-                    onClick={(e) => { e.stopPropagation(); handleBuyClick(); }}
-                    className="w-full mt-6 bg-gradient-hero text-primary-foreground font-semibold shadow-lg hover:shadow-primary/50 transition-shadow rounded-xl h-12"
-                  >
-                    {lang === 'th' ? 'กดซื้อแพ็กเกจนี้' : 'Buy Now'}
-                  </Button>
-                ) : (
-                  <div className="w-full mt-6 text-center text-sm font-semibold py-3 rounded-xl border border-white/15 group-hover:border-primary/40 transition">
-                    {lang === 'th' ? 'เลือกแพ็กเกจ' : 'Select Plan'}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        {/* Welcome Package (Standalone if eligible) */}
+        {displayedPackages.some(p => p.id === 'p150') && (
+          <div className="flex justify-center mb-10 stagger-fade-up">
+            <div className="w-full max-w-sm relative z-10">
+              {displayedPackages.filter(p => p.id === 'p150').map(p => renderPackageCard(p))}
+            </div>
+          </div>
+        )}
+
+        {/* Regular Packages */}
+        <div className={cn("grid gap-5 mb-10 stagger-fade-up", displayedPackages.some(p => p.id === 'p150') ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4")}>
+          {displayedPackages.filter(p => p.id !== 'p150').map(p => renderPackageCard(p))}
         </div>
 
         {/* History */}

@@ -31,18 +31,20 @@ import { toast } from "sonner";
 import { mergeFiles, type SiteFiles } from "@/lib/zip";
 import { LoadingGame } from "@/components/LoadingGame";
 
-type SiteType = "landing" | "business" | "saas" | "ecommerce";
+type LandingType = "standard" | "product-sales" | "lead-gen" | "event-promo" | "app-launch" | "portfolio" | "coming-soon" | "restaurant-menu" | "personal-brand";
 
 const VISION_SURCHARGE = 50;
-const DB_SURCHARGE = 200;
 
 const COLOR_OPTIONS = [
-  { id: "auto", th: "อัตโนมัติ", en: "Auto", colorClass: "bg-[conic-gradient(at_bottom_left,_var(--tw-gradient-stops))] from-fuchsia-300 via-green-400 to-rose-700" },
+  { id: "auto", th: "อัตโนมัติ", en: "Auto", colorClass: "bg-gradient-to-r from-gray-200 to-gray-400 dark:from-gray-700 dark:to-gray-600" },
   { id: "blue", th: "น้ำเงิน/ฟ้า", en: "Blue", colorClass: "bg-blue-500" },
   { id: "purple", th: "ม่วง", en: "Purple", colorClass: "bg-purple-500" },
   { id: "green", th: "เขียว", en: "Green", colorClass: "bg-emerald-500" },
-  { id: "orange", th: "ส้ม/แดง", en: "Orange/Red", colorClass: "bg-orange-500" },
-  { id: "monochrome", th: "ขาวดำ", en: "Monochrome", colorClass: "bg-gradient-to-r from-gray-800 to-gray-400" },
+  { id: "orange", th: "ส้ม", en: "Orange", colorClass: "bg-orange-500" },
+  { id: "red", th: "แดง", en: "Red", colorClass: "bg-red-500" },
+  { id: "pink", th: "ชมพู", en: "Pink", colorClass: "bg-pink-500" },
+  { id: "yellow", th: "เหลือง/ทอง", en: "Yellow/Gold", colorClass: "bg-yellow-400" },
+  { id: "monochrome", th: "ขาวดำ/เทา", en: "Monochrome/Gray", colorClass: "bg-gradient-to-r from-gray-800 to-gray-400" },
 ];
 
 const THEME_OPTIONS = [
@@ -54,11 +56,16 @@ const THEME_OPTIONS = [
   { id: "playful", th: "Playful (สนุกสนาน น่ารัก)", en: "Playful" },
 ];
 
-const SITE_TYPES: { id: SiteType; price: number; th: string; en: string }[] = [
-  { id: "landing", price: 150, th: "แลนดิ้งเพจ", en: "Landing Page" },
-  { id: "business", price: 250, th: "เว็บธุรกิจ", en: "Business Website" },
-  { id: "saas", price: 350, th: "SaaS App", en: "SaaS App" },
-  { id: "ecommerce", price: 400, th: "อีคอมเมิร์ซ", en: "E-commerce" },
+const LANDING_TYPES: { id: LandingType; price: number; th: string; en: string }[] = [
+  { id: "standard", price: 150, th: "แลนดิ้งเพจทั่วไป (Standard)", en: "Standard Landing Page" },
+  { id: "coming-soon", price: 150, th: "Coming Soon / เปิดตัวเร็วๆ นี้", en: "Coming Soon / Pre-Launch" },
+  { id: "lead-gen", price: 200, th: "เก็บข้อมูลลูกค้า (Lead Gen)", en: "Lead Generation" },
+  { id: "event-promo", price: 250, th: "โปรโมทอีเว้นท์/งาน", en: "Event / Webinar Promo" },
+  { id: "restaurant-menu", price: 250, th: "ร้านอาหาร / คาเฟ่", en: "Restaurant / Café" },
+  { id: "personal-brand", price: 300, th: "Personal Brand / Resume", en: "Personal Brand / Resume" },
+  { id: "portfolio", price: 350, th: "แสดงผลงาน (Portfolio)", en: "Portfolio Showcase" },
+  { id: "product-sales", price: 400, th: "หน้าขายสินค้า/บริการ", en: "Product / Service Sales" },
+  { id: "app-launch", price: 500, th: "เปิดตัวแอป/ซอฟต์แวร์", en: "App / Software Launch" },
 ];
 
 const Builder = () => {
@@ -71,11 +78,9 @@ const Builder = () => {
   }, []);
 
   const [mode, setMode] = useState<"chat" | "vision">("chat");
-  const [siteType, setSiteType] = useState<SiteType>("landing");
+  const [siteType, setSiteType] = useState<LandingType>("standard");
   const [selectedColor, setSelectedColor] = useState("auto");
   const [selectedTheme, setSelectedTheme] = useState("auto");
-  const [dbEnabled, setDbEnabled] = useState(false);
-  const [dbNote, setDbNote] = useState("");
   const [prompt, setPrompt] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -103,13 +108,12 @@ const Builder = () => {
   });
 
   const cost = useMemo(() => {
-    const base = SITE_TYPES.find((s) => s.id === siteType)?.price ?? 120;
+    const base = LANDING_TYPES.find((s) => s.id === siteType)?.price ?? 120;
     return (
       base +
-      (mode === "vision" ? VISION_SURCHARGE : 0) +
-      (dbEnabled ? DB_SURCHARGE : 0)
+      (mode === "vision" ? VISION_SURCHARGE : 0)
     );
-  }, [siteType, mode, dbEnabled]);
+  }, [siteType, mode]);
 
   const checkCircuitBreaker = () => {
     if (circuitBreaker.open) {
@@ -322,8 +326,8 @@ const Builder = () => {
             imageBase64,
             lang,
             siteType,
-            dbEnabled,
-            dbNote,
+            theme: selectedTheme,
+            color: selectedColor,
           },
           timeout: 180_000,
           headers: {
@@ -613,10 +617,10 @@ const Builder = () => {
               {/* Site type selector */}
               <div>
                 <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
-                  {lang === "th" ? "ประเภทเว็บไซต์" : "Website Type"}
+                  {lang === "th" ? "ประเภท Landing Page" : "Landing Page Type"}
                 </div>
                 <div className="grid grid-cols-2 gap-2 stagger-fade-up">
-                  {SITE_TYPES.map((s) => (
+                  {LANDING_TYPES.map((s) => (
                     <button
                       key={s.id}
                       type="button"
@@ -627,7 +631,7 @@ const Builder = () => {
                           : "border-white/10 hover:border-white/20 hover:bg-white/5"
                       }`}
                     >
-                      <div className="font-semibold text-sm">
+                      <div className="font-semibold text-sm truncate">
                         {lang === "th" ? s.th : s.en}
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
@@ -637,41 +641,6 @@ const Builder = () => {
                   ))}
                 </div>
               </div>
-
-              {/* DB toggle */}
-              <div className="flex items-center justify-between glass rounded-xl p-3">
-                <div className="flex items-center gap-3">
-                  <Database className="h-5 w-5 text-secondary" />
-                  <div>
-                    <div className="text-sm font-semibold">
-                      {lang === "th"
-                        ? "รวม Mock Database"
-                        : "Include Mock Database"}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      +{DB_SURCHARGE} {t("points")} ·{" "}
-                      {lang === "th"
-                        ? "CRUD localStorage + คู่มือ API"
-                        : "CRUD localStorage + API guide"}
-                    </div>
-                  </div>
-                </div>
-                <Switch checked={dbEnabled} onCheckedChange={setDbEnabled} />
-              </div>
-
-              {dbEnabled && (
-                <Input
-                  value={dbNote}
-                  onChange={(e) => setDbNote(e.target.value)}
-                  placeholder={
-                    lang === "th"
-                      ? "คำอธิบาย schema / API (ไม่บังคับ)"
-                      : "Database schema / API instructions (optional)"
-                  }
-                  maxLength={500}
-                  className="text-sm"
-                />
-              )}
 
               <div>
                 <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
@@ -722,7 +691,7 @@ const Builder = () => {
                         <SelectItem key={c.id} value={c.id} className="focus:bg-primary/20 cursor-pointer">
                           <div className="flex items-center gap-2">
                             <div className={cn("w-3.5 h-3.5 rounded-full shadow-sm border border-white/20", c.colorClass)} />
-                            {lang === "th" ? t.th : c.en}
+                            {lang === "th" ? c.th : c.en}
                           </div>
                         </SelectItem>
                       ))}
@@ -738,38 +707,72 @@ const Builder = () => {
                   <div className="font-semibold text-primary flex items-center gap-1.5">
                     <Sparkles className="h-4 w-4" /> 
                     {lang === "th"
-                      ? `แนวทางเขียน Prompt สำหรับ ${SITE_TYPES.find(s => s.id === siteType)?.th}`
-                      : `Prompt Guide for ${SITE_TYPES.find(s => s.id === siteType)?.en}`}
+                      ? `แนวทางเขียน Prompt สำหรับ ${LANDING_TYPES.find(s => s.id === siteType)?.th}`
+                      : `Prompt Guide for ${LANDING_TYPES.find(s => s.id === siteType)?.en}`}
                   </div>
 
                   <ul className="space-y-1.5 list-disc pl-4 text-foreground/80">
-                    {siteType === 'landing' && (
+                    {siteType === 'standard' && (
+                      <>
+                        <li>{lang === 'th' ? "ระบุจุดประสงค์หลักของหน้าเว็บ (เช่น นำเสนอบริษัท, ให้ข้อมูลทั่วไป)" : "Specify the main purpose (e.g., company overview, general info)"}</li>
+                        <li>{lang === 'th' ? "บอกหัวข้อที่อยากให้นำเสนอ (เช่น เกี่ยวกับเรา, บริการหลัก, ติดต่อ)" : "Mention key sections (e.g., About Us, Services, Contact)"}</li>
+                        <li>{lang === 'th' ? "เลือกโทนสีและสไตล์ที่เข้ากับแบรนด์ของคุณ" : "Choose a color tone and style that matches your brand"}</li>
+                      </>
+                    )}
+                    {siteType === 'product-sales' && (
                       <>
                         <li>{lang === 'th' ? "ระบุสินค้า/บริการที่ต้องการขายให้ชัดเจน (เช่น คอร์สเรียน, สินค้าไอที)" : "Specify the product/service clearly"}</li>
                         <li>{lang === 'th' ? "บอกจุดเด่นหรือฟีเจอร์ที่อยากนำเสนอ (เช่น ขอตารางราคา 3 ระดับ, ขอ FAQ)" : "Mention key features (e.g., 3 pricing tiers, FAQ)"}</li>
-                        <li>{lang === 'th' ? "กำหนดโทนสีและสไตล์ให้ตรงกลุ่มเป้าหมาย (เช่น โทนสีมืด Cyberpunk)" : "Define color tone and style"}</li>
+                        <li>{lang === 'th' ? "เน้นปุ่ม Call to Action สั่งซื้อสินค้า" : "Focus on 'Buy Now' or purchase CTA buttons"}</li>
                       </>
                     )}
-                    {siteType === 'business' && (
+                    {siteType === 'lead-gen' && (
                       <>
-                        <li>{lang === 'th' ? "ระบุชื่อบริษัทและอุตสาหกรรม (เช่น บริษัทรับเหมาก่อสร้าง 'BuildTech')" : "Specify company name and industry"}</li>
-                        <li>{lang === 'th' ? "ขอหน้า About Us, Services หรือ Our Team" : "Request About Us, Services, or Our Team sections"}</li>
-                        <li>{lang === 'th' ? "เน้นความน่าเชื่อถือ สไตล์ดูเป็นมืออาชีพ โทนสีเรียบหรู" : "Focus on credibility, professional style, elegant colors"}</li>
-                        <li>{lang === 'th' ? "อย่าลืมขอ 'ฟอร์มติดต่อสอบถามพร้อมแผนที่'" : "Don't forget to request a 'Contact Form with Map'"}</li>
+                        <li>{lang === 'th' ? "ระบุสิ่งที่จะแลกเปลี่ยนกับข้อมูลลูกค้า (เช่น E-book ฟรี, ส่วนลด)" : "Specify the lead magnet (e.g., Free E-book, Discount)"}</li>
+                        <li>{lang === 'th' ? "ขอฟอร์มกรอกข้อมูลที่โดดเด่น (ชื่อ, อีเมล, เบอร์โทร)" : "Request a prominent lead capture form (Name, Email)"}</li>
+                        <li>{lang === 'th' ? "เน้นสร้างความน่าเชื่อถือ เช่น โลโก้พาร์ทเนอร์ หรือรีวิวสั้นๆ" : "Add social proof, partner logos, or short testimonials"}</li>
                       </>
                     )}
-                    {siteType === 'saas' && (
+                    {siteType === 'event-promo' && (
                       <>
-                        <li>{lang === 'th' ? "บอกชื่อโปรแกรมและหน้าที่หลักของระบบ (เช่น ระบบจัดการ HR)" : "Specify app name and core functions"}</li>
-                        <li>{lang === 'th' ? "ขอ Sidebar นำทาง และ Dashboard แสดงผล" : "Request Sidebar nav and Dashboard view"}</li>
-                        <li>{lang === 'th' ? "ระบุข้อมูลที่อยากให้โชว์ เช่น กราฟ, การ์ดตัวเลขสถิติ, หรือตารางข้อมูล" : "Specify data to show (e.g., charts, stat cards, data tables)"}</li>
+                        <li>{lang === 'th' ? "ระบุชื่องาน วันที่ เวลา และสถานที่ให้ชัดเจน" : "Specify event name, date, time, and location"}</li>
+                        <li>{lang === 'th' ? "ขอตารางกำหนดการ (Agenda) และส่วนแนะนำวิทยากร (Speakers)" : "Request an Agenda schedule and Speakers section"}</li>
+                        <li>{lang === 'th' ? "ขอปุ่ม 'ลงทะเบียนเข้าร่วมงาน'" : "Request a 'Register for Event' button"}</li>
                       </>
                     )}
-                    {siteType === 'ecommerce' && (
+                    {siteType === 'app-launch' && (
                       <>
-                        <li>{lang === 'th' ? "บอกประเภทสินค้าที่ขายให้ชัดเจน (เช่น ร้านขายรองเท้าสนีกเกอร์)" : "Specify the type of products sold"}</li>
-                        <li>{lang === 'th' ? "ขอแบนเนอร์โปรโมชันสวยๆ ด้านบน" : "Request a nice promotional banner at the top"}</li>
-                        <li>{lang === 'th' ? "ขอ Product Grid โชว์สินค้าพร้อมปุ่ม Add to Cart" : "Request Product Grid with Add to Cart buttons"}</li>
+                        <li>{lang === 'th' ? "บอกฟีเจอร์หลักของแอปหรือซอฟต์แวร์ (เช่น ช่วยลดเวลาทำงาน 50%)" : "Mention core app features/benefits"}</li>
+                        <li>{lang === 'th' ? "ขอปุ่ม 'ดาวน์โหลดบน App Store' หรือ 'ทดลองใช้ฟรี'" : "Request 'Download on App Store' or 'Start Free Trial' buttons"}</li>
+                        <li>{lang === 'th' ? "เน้นสไตล์ที่ดูล้ำสมัยและสะอาดตา" : "Focus on clean, modern, tech-focused design"}</li>
+                      </>
+                    )}
+                    {siteType === 'portfolio' && (
+                      <>
+                        <li>{lang === 'th' ? "ระบุวิชาชีพหรือสายงาน (เช่น ช่างภาพ, กราฟิกดีไซเนอร์, โปรแกรมเมอร์)" : "Specify your profession/field"}</li>
+                        <li>{lang === 'th' ? "ขอส่วนโชว์ผลงาน (Gallery / Projects) แบบ Grid สวยๆ" : "Request a beautiful Grid for Gallery / Projects"}</li>
+                        <li>{lang === 'th' ? "ขอส่วนติดต่อจ้างงานด้านล่าง" : "Request a 'Hire Me' / Contact section at the bottom"}</li>
+                      </>
+                    )}
+                    {siteType === 'coming-soon' && (
+                      <>
+                        <li>{lang === 'th' ? "ระบุชื่อโปรเจกต์และคำโปรยที่น่าตื่นเต้น" : "Specify project name and an exciting hook/tagline"}</li>
+                        <li>{lang === 'th' ? "ขอฟอร์มกรอกอีเมลเพื่อรับการแจ้งเตือนเมื่อเปิดตัว" : "Request an email form to get notified on launch"}</li>
+                        <li>{lang === 'th' ? "ขอไอคอน Social Media สำหรับติดตามข่าวสาร" : "Request Social Media icons for updates"}</li>
+                      </>
+                    )}
+                    {siteType === 'restaurant-menu' && (
+                      <>
+                        <li>{lang === 'th' ? "ระบุประเภทร้านอาหาร (เช่น คาเฟ่มินิมอล, ร้านอาหารอิตาเลียน)" : "Specify restaurant type (e.g., Minimalist Cafe, Italian)"}</li>
+                        <li>{lang === 'th' ? "ขอส่วนเมนูแนะนำ (Signature Dishes) พร้อมรูปภาพน่ากิน" : "Request Signature Dishes section with images"}</li>
+                        <li>{lang === 'th' ? "ขอส่วนแผนที่การเดินทางและเวลาเปิด-ปิด" : "Request location map and opening hours"}</li>
+                      </>
+                    )}
+                    {siteType === 'personal-brand' && (
+                      <>
+                        <li>{lang === 'th' ? "ระบุชื่อและสโลแกนประจำตัว" : "Specify your name and personal tagline"}</li>
+                        <li>{lang === 'th' ? "ขอส่วนบอกเล่าเรื่องราว/ประวัติการทำงาน (My Journey)" : "Request a 'My Journey' or experience section"}</li>
+                        <li>{lang === 'th' ? "ขอส่วนรวมลิงก์ช่องทางการติดตามทั้งหมด" : "Request a section with all social/contact links"}</li>
                       </>
                     )}
                   </ul>
@@ -780,10 +783,15 @@ const Builder = () => {
                       {lang === "th" ? "✨ ตัวอย่างแบบก๊อปปี้ไปวางได้เลย:" : "✨ Example to copy-paste:"}
                     </div>
                     <div className="bg-black/40 border border-white/5 rounded-md p-2.5 text-foreground leading-relaxed">
-                      {siteType === 'landing' && (lang === "th" ? "หน้าเซลล์เพจขายคอร์สเรียน AI โทนสีมืดสไตล์ Cyberpunk ขอพาดหัวใหญ่ๆ ดึงดูด มีตารางราคา 3 แพ็กเกจ และมีส่วนคำถามที่พบบ่อย (FAQ) ด้านล่าง" : "AI course sales page, dark cyberpunk style, big headline, 3 pricing tiers, and FAQ at the bottom.")}
-                      {siteType === 'business' && (lang === "th" ? "เว็บบริษัทรับเหมาก่อสร้าง 'BuildTech' โทนสีน้ำเงิน-ทอง สไตล์ Modern Luxury มีผลงานเด่น แนะนำทีมงานวิศวกร และฟอร์มติดต่อกลับ" : "Construction company 'BuildTech', navy-gold modern luxury style, featured works, team section, and contact form.")}
-                      {siteType === 'saas' && (lang === "th" ? "Dashboard จัดการบัญชี 'FinanceFlow' โทนสะอาดตาแบบ Apple สไตล์ Glassmorphism มีการ์ดโชว์สถิติยอดขาย กราฟรายได้ และตารางรายการล่าสุด" : "Finance Dashboard 'FinanceFlow', clean Apple glassmorphism style, revenue stat cards, charts, and recent transactions table.")}
-                      {siteType === 'ecommerce' && (lang === "th" ? "ร้านขายสนีกเกอร์ 'SoleVault' สไตล์สตรีท โทนสีดำ-แดง มีแบนเนอร์โปรโมชันคอลเลกชันใหม่ สินค้ายอดฮิต 4 รุ่น และปุ่มตะกร้าที่กดได้" : "Sneaker store 'SoleVault', street style, black-red tone, promo banner, 4 featured products, and functional cart button.")}
+                      {siteType === 'standard' && (lang === "th" ? "แลนดิ้งเพจบริษัทซอฟต์แวร์ โทนสีน้ำเงิน-ขาว สไตล์ Modern Clean ขอมีส่วน Hero แนะนำบริษัท, บริการที่เรามี, ผลงานที่ผ่านมา และฟอร์มติดต่อสอบถาม" : "Software company landing page, blue-white tone, modern clean style. Include hero, services, past work, and contact form.")}
+                      {siteType === 'product-sales' && (lang === "th" ? "เซลล์เพจขายคอร์สเรียน AI โทนสีมืดสไตล์ Cyberpunk ขอพาดหัวดึงดูด มีตารางราคา 3 แพ็กเกจ และมีส่วนคำถามที่พบบ่อย (FAQ)" : "AI course sales page, dark cyberpunk style, big headline, 3 pricing tiers, and FAQ at the bottom.")}
+                      {siteType === 'lead-gen' && (lang === "th" ? "หน้าแจก E-book สรุปเทรนด์มาร์เก็ตติ้งปีหน้า ขอเน้นฟอร์มกรอกอีเมลก้อนใหญ่ๆ ตรงกลาง มีโลโก้แบรนด์พาร์ทเนอร์เพื่อความน่าเชื่อถือ" : "E-book download page for marketing trends, central prominent email form, partner logos for trust.")}
+                      {siteType === 'event-promo' && (lang === "th" ? "เว็บโปรโมทงานสัมมนา Tech Future 2026 โทนสีล้ำยุค มีบอกวันเวลาสถานที่ ตารางช่วงเช้า-บ่าย และปุ่มลงทะเบียนซื้อบัตร" : "Tech Future 2026 seminar page, futuristic, date/location, morning/afternoon agenda, ticket button.")}
+                      {siteType === 'app-launch' && (lang === "th" ? "หน้าเปิดตัวแอปจัดตารางเวลา โทนสะอาดตาสไตล์ Apple มีภาพโชว์ UI แอปเป็นฮีโร่ และปุ่มโหลด App Store / Google Play" : "Time management app launch, clean Apple style, UI mockup hero, App Store/Google Play buttons.")}
+                      {siteType === 'portfolio' && (lang === "th" ? "พอร์ตโฟลิโอของช่างภาพสายสตรีท โทนขาวดำ ดาร์กๆ มีแกลลอรีรูปโชว์ผลงานแบบ Grid และช่องทางติดต่อจ้างงาน" : "Street photographer portfolio, dark monochrome, grid gallery showcase, and hire me contact section.")}
+                      {siteType === 'coming-soon' && (lang === "th" ? "หน้า Coming Soon โปรเจกต์ลับ โทนลึกลับ มีข้อความ 'เตรียมพบกับประสบการณ์ใหม่' และช่องให้กรอกอีเมลรับแจ้งเตือน" : "Coming Soon page for secret project, mysterious tone, 'Prepare for new experience' text, email notify form.")}
+                      {siteType === 'restaurant-menu' && (lang === "th" ? "เว็บคาเฟ่สไตล์มินิมอลญี่ปุ่น โทนสีอบอุ่น มีเมนูกาแฟและขนมเด่นๆ โชว์รูปสวยๆ และแผนที่ร้านด้านล่าง" : "Japanese minimal cafe, warm tone, signature coffee and pastry menu, aesthetic photos, and bottom map.")}
+                      {siteType === 'personal-brand' && (lang === "th" ? "เว็บเรซูเม่ของ Marketing Director โทนสีน้ำเงินน่าเชื่อถือ มีประวัติการทำงาน โปรเจกต์ที่เคยทำสำเร็จ และฟอร์มติดต่อ" : "Resume for Marketing Director, professional blue, work history timeline, successful projects, and contact form.")}
                     </div>
                   </div>
                 </div>
@@ -985,6 +993,8 @@ const Builder = () => {
           onPointerDownOutside={(e) => e.preventDefault()}
           onEscapeKeyDown={(e) => e.preventDefault()}
         >
+          <DialogTitle className="sr-only">Loading</DialogTitle>
+          <DialogDescription className="sr-only">Generating website</DialogDescription>
           <LoadingGame
             lang={lang as "th" | "en"}
             elapsed={elapsedTime}
@@ -995,6 +1005,8 @@ const Builder = () => {
       {/* Beta Warning Dialog */}
       <Dialog open={showBetaAlert} onOpenChange={setShowBetaAlert}>
         <DialogContent className="glass-strong border-primary/20">
+          <DialogTitle className="sr-only">Beta Notice</DialogTitle>
+          <DialogDescription className="sr-only">Beta version information</DialogDescription>
           <DialogHeader>
             <DialogTitle className="text-xl flex items-center gap-2 text-primary">
               <Sparkles className="h-5 w-5" />
@@ -1011,7 +1023,6 @@ const Builder = () => {
                   <span className="font-semibold text-primary">{lang === "th" ? "💡 คำแนะนำ:" : "💡 Recommendations:"}</span>
                   <ul className="list-disc pl-4 mt-1 space-y-1 text-xs text-foreground/80">
                     <li>{lang === "th" ? "หากหน้าเว็บออกมาว่างเปล่า ให้ลองกดสร้างใหม่อีกครั้ง" : "If the generated site is blank, try generating again."}</li>
-                    <li>{lang === "th" ? "การเปิดฟีเจอร์ Mock Database จะใช้เวลาประมวลผลนานกว่าปกติ" : "Enabling Mock Database requires significantly more processing time."}</li>
                     <li>{lang === "th" ? "คุณสามารถดูเคล็ดลับการพิมพ์ Prompt ได้ในกล่องคำแนะนำด้านบน" : "Check the prompt guide box above for the best results."}</li>
                   </ul>
                 </div>

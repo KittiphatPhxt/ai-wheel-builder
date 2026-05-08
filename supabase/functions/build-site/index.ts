@@ -160,15 +160,20 @@ async function generate4AgentTeam({ prompt, keys, siteType, lang, color, theme }
   // ==========================================
   const visionaryPrompt = `
 User Request: "${prompt}"
-Category: ${siteType}
+Landing Page Type: ${siteType}
 Language: ${lang}
 Theme: ${theme !== 'auto' ? theme : 'Modern'}
 Primary Color: ${color !== 'auto' ? color : 'AI Choice'}
 
-Task: Create a highly detailed Business & Design Plan for a multi-page website.
+Task: You are an elite Landing Page Conversion Expert. Create a highly detailed structure and copy for a single-page Landing Page, tailored SPECIFICALLY to the type: ${siteType}.
+Focus on a high-conversion single-page flow. Do NOT plan a multi-page website. The user scrolls down through sections.
+Common sections to include: Hero (with strong hook & CTA), Problem/Solution, Features/Benefits, Social Proof (Testimonials/Logos), Pricing/Offer, and a final CTA / Footer.
+
 If the request is short, invent a premium brand name, a color palette (with hex codes), and an engaging concept.
-You MUST define at least 3 pages (e.g., Home, Detail/About, Privacy Policy).
-For each page, list the exact sections, features, and marketing copy needed.
+You MUST define at least 4-5 distinct SECTIONS (e.g., hero, features, testimonials) that perfectly match the ${siteType} objective.
+For each section, list the EXACT features, and REALISTIC marketing copy needed.
+DO NOT use placeholder text like "Lorem Ipsum". Write actual compelling text, testimonials, features, and content.
+Make the site feel "alive", highly professional, and optimized for conversion.
 Output ONLY the detailed plan in plain text. Do not output JSON.`;
 
   console.log("Agent 1 (Visionary) running...");
@@ -190,85 +195,98 @@ Output ONLY the detailed plan in plain text. Do not output JSON.`;
   // AGENT 2: THE ARCHITECT (HF / MISTRAL)
   // ==========================================
   const architectPrompt = `
-You are a Software Architect. Analyze this Business Plan:
+You are a Software Architect. Analyze this Landing Page Plan:
 ${businessPlan}
 
-Task: Output a STRICT JSON object representing the HTML Single Page Application (SPA) structure.
+Task: Output a STRICT JSON object representing the HTML structure of this Landing Page.
 Requirements: 
-- We are building a SPA where all pages are inside one HTML file using <section id="page-name">.
-- The JSON must define the "navigation" links and the "sections" (pages) with their inner components.
+- We are building a single-page scrolling website where all sections are inside one HTML file using <section id="section-name">.
+- The JSON must define the "navigation" links (which will scroll to sections) and the "sections" in order from top to bottom with their inner components.
 Output ONLY valid JSON like this:
-{ "navigation": ["home", "detail", "privacy"], "pages": { "home": ["hero", "features"], "detail": ["content"], "privacy": ["text"] } }`;
+{ "navigation": ["hero", "features", "pricing", "contact"], "sections": { "hero": ["headline", "cta"], "features": ["list"], "pricing": ["cards"], "contact": ["form"] } }`;
 
   console.log("Agent 2 (Architect) running...");
   let structureJSON = "";
   try { 
-    if (keys.mistral) {
-      structureJSON = await callMistral(keys.mistral, architectPrompt);
-      console.log("Agent 2 (Architect) SUCCESS - Generated", structureJSON.length, "chars");
-    } else {
-      throw new Error("No Mistral key");
-    }
-  } catch(e) { 
-    console.warn("Agent 2 (Architect) failed, using Gemini fallback:", e);
+    // Try Gemini first for speed
     structureJSON = await callGemini(keys.gemini, architectPrompt, 3, true);
-    console.log("Agent 2 Gemini fallback SUCCESS - Generated", structureJSON.length, "chars");
+    console.log("Agent 2 (Gemini) SUCCESS - Generated", structureJSON.length, "chars");
+  } catch(e) { 
+    console.warn("Agent 2 (Gemini) failed, using Mistral fallback:", e);
+    if (keys.mistral) {
+      structureJSON = await callMistral(keys.mistral, architectPrompt, true);
+      console.log("Agent 2 (Mistral fallback) SUCCESS - Generated", structureJSON.length, "chars");
+    } else {
+      throw e;
+    }
   }
 
   // AGENT 3: THE UI ENGINEER (GEMINI + MISTRAL fallback)
   // ==========================================
-const uiPrompt = `
+  const uiPrompt = `
 You are an Elite Frontend UI Engineer & Web Designer.
-Business Plan:
+Landing Page Plan:
 ${businessPlan}
 
 Structure Plan:
 ${structureJSON}
 
-Task: Build the "index.html" and "styles.css" for this website.
+Landing Page Type: ${siteType}
+
+Task: Build the "index.html" and "styles.css" for this landing page.
 Critical Requirements:
-1. MULTI-PAGE SPA: Generate all pages defined in the Structure Plan as separate <section id="page-[name]"> elements inside index.html. 
-2. HIDDEN PAGES: Only the main 'home' section should be visible by default. Add the 'hidden' class to all other page sections.
-3. NAVIGATION: Create a beautiful top navbar (with a hamburger menu for mobile) and a footer. The links MUST have attributes like data-target="page-[name]" so the JS engineer can make them work. The hamburger button MUST have id="mobile-menu-btn" and the mobile menu container MUST have id="mobile-menu".
-4. PROFESSIONAL HERO SECTION: The homepage MUST have an incredibly impressive, modern, and professional Hero section. Use dynamic Tailwind gradients, glassmorphism, beautiful typography, and high-quality placeholder images (use generic URLs like https://images.unsplash.com/photo-1497215728101-856f4ea42174?q=80&w=1600&auto=format&fit=crop). DO NOT use basic solid colors or look like a cheap template.
-5. FLAWLESS HTML: Ensure absolutely perfect HTML syntax. You MUST include proper <!DOCTYPE html>, <html>, <head>, and <body> tags. You MUST properly close all tags including </body> and </html> at the very end. DO NOT leave broken inline styles or unclosed quotes. DO NOT put any JavaScript in this HTML.
-6. PREMIUM UI: Use Tailwind CSS classes heavily via CDN. Make it look stunning, premium, and fully responsive on all devices.
+1. CONVERSION FOCUS: Since this is a ${siteType} landing page, you MUST design it for high conversion. Create prominent Call-To-Action (CTA) buttons, clear typography, and a layout that guides the user's eye down the page.
+2. SCROLLING STRUCTURE: Generate all sections defined in the Structure Plan sequentially inside index.html. DO NOT hide any sections. This is a single scrolling page.
+3. NAVIGATION & MOBILE BOTTOM BAR: Create a beautiful top sticky navbar for DESKTOP ONLY (hidden md:flex). For MOBILE (flex md:hidden), you MUST create a sleek, floating BOTTOM navigation bar (fixed bottom-4 left-4 right-4 z-50 bg-white/90 backdrop-blur-md rounded-2xl shadow-xl flex justify-around items-center py-3 px-4). Use FontAwesome icons (<i class="fa-solid fa-home text-xl"></i>) for mobile links. Both desktop and mobile links MUST use href="#[section-id]". DO NOT create a hamburger menu.
+4. PROFESSIONAL DESIGN & THEME: You MUST strictly follow the requested Theme: ${theme} and Primary Color: ${color}. Hardcode colors using Tailwind (e.g. bg-blue-600). The Hero section MUST be highly professional. Use high-quality Unsplash placeholders.
+5. POPULATE CONTENT: Fill all sections with realistic content from the plan. No 'Lorem Ipsum'. Add rich content like pricing cards or testimonials.
+6. FLAWLESS HTML: Ensure perfect HTML syntax with proper <!DOCTYPE html>, <html>, <head>, and <body> tags.
+7. SPACING & LAYOUT: You MUST use generous padding (e.g., py-16 or py-24) for every section. Use Flexbox or CSS Grid with large gaps (gap-8, gap-12) to separate elements instead of cramming them together. Ensure text is readable with proper line-height (leading-relaxed) and margins (mb-6). For contact sections, footers, or feature lists, use responsive grids (grid-cols-1 md:grid-cols-3) so they don't look squished on mobile. Give iframes or images rounded corners and shadows (rounded-2xl shadow-lg w-full).
+8. STATIC ONLY: You are generating the UI structure only. You are strictly forbidden from writing any <script> tags or adding JavaScript.
+
 Language: ${lang}
 
-Output STRICTLY as a JSON object:
-{
-  "index.html": "<!DOCTYPE html>...",
-  "styles.css": "..."
-}
+Output exactly two markdown code blocks:
+\`\`\`html
+<!DOCTYPE html><html><head>...</head><body>...</body></html>
+\`\`\`
+\`\`\`css
+/* custom css here */
+\`\`\`
 `;
   console.log("Agent 3 (UI Engineer) running...");
   let uiCode = { "index.html": "", "styles.css": "" };
   try {
-    // Try Mistral first (Requested by User)
+    // Try Gemini first for speed and large output capacity
     let rawUI = "";
     try {
+      rawUI = await callGemini(keys.gemini, uiPrompt, 3, false); // Removed JSON mode
+      console.log("Agent 3 (Gemini) received response, length:", rawUI.length);
+    } catch(geminiError) {
+      console.warn("Agent 3: Gemini failed, trying Mistral fallback:", geminiError);
       if (!keys.mistral) throw new Error("Missing Mistral API key");
-      rawUI = await callMistral(keys.mistral, uiPrompt, true);
-      console.log("Agent 3 (Mistral) received response, length:", rawUI.length);
-    } catch(mistralError) {
-      console.warn("Agent 3: Mistral failed, trying Gemini fallback:", mistralError);
-      rawUI = await callGemini(keys.gemini, uiPrompt, 3, true);
-      console.log("Agent 3 (Gemini fallback) received response, length:", rawUI.length);
+      rawUI = await callMistral(keys.mistral, uiPrompt, false);
+      console.log("Agent 3 (Mistral fallback) received response, length:", rawUI.length);
     }
     
-    const parsedUI = parseJSON(rawUI);
-    if (!parsedUI) {
-      console.error("Agent 3: Failed to parse JSON. Raw response preview:", rawUI.substring(0, 200));
-      throw new Error("Agent 3: Invalid JSON response");
+    let htmlMatch = rawUI.match(/```html([\s\S]*?)```/i);
+    let cssMatch = rawUI.match(/```css([\s\S]*?)```/i);
+    
+    let htmlStr = htmlMatch ? htmlMatch[1].trim() : "";
+    let cssStr = cssMatch ? cssMatch[1].trim() : "";
+    
+    if (!htmlStr && rawUI.includes("<!DOCTYPE")) {
+      let docStart = rawUI.indexOf("<!DOCTYPE");
+      let docEnd = rawUI.lastIndexOf("</html>");
+      if (docEnd !== -1) {
+        htmlStr = rawUI.substring(docStart, docEnd + 7);
+      } else {
+        htmlStr = rawUI.substring(docStart);
+      }
     }
     
-    if (!parsedUI["index.html"]) {
-      console.error("Agent 3: Missing index.html in parsed JSON. Keys:", Object.keys(parsedUI));
-      throw new Error("Agent 3: Missing index.html in response");
-    }
-    
-    uiCode = parsedUI;
-    console.log("Agent 3 (UI Engineer) SUCCESS - Generated HTML:", uiCode["index.html"]?.length || 0, "chars, CSS:", uiCode["styles.css"]?.length || 0, "chars");
+    uiCode = { "index.html": htmlStr, "styles.css": cssStr };
+    console.log("Agent 3 (UI Engineer) SUCCESS - Generated HTML:", uiCode["index.html"].length, "chars, CSS:", uiCode["styles.css"].length, "chars");
   } catch(e) { 
     console.error("Agent 3 (UI Engineer) FAILED:", e); 
     return fallbackFiles(String(e));
@@ -284,19 +302,17 @@ Output STRICTLY as a JSON object:
   // ==========================================
   const logicPrompt = `
 You are an Elite JavaScript Engineer.
-Business Plan Context: ${businessPlan.substring(0, 800)}...
+Landing Page Context: ${businessPlan.substring(0, 800)}...
 
-Here is the HTML generated by the UI Engineer:
-\`\`\`html
-${uiCode["index.html"]}
-\`\`\`
+Structure Plan:
+${structureJSON}
 
-Task: Write the "script.js" file to make this Single Page Application (SPA) fully interactive.
+Task: Write the "script.js" file to make this Landing Page fully interactive.
 Critical Requirements:
-1. MULTI-PAGE ROUTING: Write logic to listen for clicks on all navbar and footer links that have a data-target attribute (e.g. data-target="page-about"). Hide all <section> pages (sections with IDs starting with "page-") and remove the 'hidden' class from the target section. Scroll to top.
-2. HAMBURGER MENU: Write robust logic to toggle the mobile menu. Find the button (e.g., id="mobile-menu-btn") and toggle the visibility of the mobile menu container (e.g., id="mobile-menu"). Ensure it works flawlessly on mobile devices.
-3. BUTTONS: Every <button> or <a> tag in the HTML MUST do something when clicked (e.g., show an alert("Coming soon!"), open a modal). NO DEAD CLICKS.
-4. Output ONLY valid JavaScript code. Do not wrap in markdown \`\`\`javascript blocks. Just raw JS code.
+1. SCROLL NAVIGATION: Write logic to listen for clicks on all navbar and footer anchor links (href="#something"). When clicked, smoothly scroll to the target <section> ID using JS, and close the mobile menu if it's open.
+2. MOBILE BOTTOM BAR: Since the mobile navigation is now a fixed bottom bar with icons, you DO NOT need to toggle a hamburger menu. Just ensure that clicking any navigation link (desktop or mobile) smoothly scrolls to the target section. Optionally, write logic using IntersectionObserver to highlight the active link/icon in the bottom bar as the user scrolls.
+3. BUTTONS & INTERACTIONS: Ensure navigation links work. For CTA buttons (like "Buy Now", "Submit", etc.), do NOT use annoying browser alerts. Instead, log to console or create a simple visual effect (like changing text to "Processing..." then "Success!"). If there's a form, prevent default submission and show a success state. NO DEAD CLICKS, but no intrusive popups either.
+4. Output ONLY valid JavaScript code. Do not wrap in markdown \`\`\`javascript blocks. Just raw JS code. Ensure the code is robust and won't crash if an element is not found. Use try/catch where appropriate.
 `;
   console.log("Agent 4 (Logic Coder) running...");
   let jsCode = "";
@@ -320,6 +336,48 @@ Critical Requirements:
   } catch(e) { 
     console.error("Agent 4 (Logic Coder) FAILED:", e);
     jsCode = "";
+  }
+
+  // Post-processing cleanup to fix common HTML errors
+  if (uiCode["index.html"]) {
+    let htmlContent = uiCode["index.html"];
+    
+    // Sometimes LLMs wrap JSON strings in markdown inside the JSON value
+    htmlContent = htmlContent.replace(/^\s*```html\n?/, '').replace(/\n?```\s*$/, '');
+    
+    // Ensure the document has a closing body and html tag to prevent script injection leaking into UI
+    if (!/<\/body>\s*<\/html>\s*$/i.test(htmlContent)) {
+      // If it has </body> but not </html>
+      if (/<\/body>\s*$/i.test(htmlContent)) {
+        htmlContent += "\n</html>";
+      } 
+      // If it doesn't have </body>
+      else {
+        htmlContent += "\n</body>\n</html>";
+      }
+    }
+    
+    // Inject Tailwind CSS and FontAwesome if they are missing
+    if (!htmlContent.includes("cdn.tailwindcss.com")) {
+      htmlContent = htmlContent.replace(/<\/head>/i, '  <script src="https://cdn.tailwindcss.com"></script>\n</head>');
+    }
+    if (!htmlContent.includes("font-awesome") && !htmlContent.includes("fontawesome")) {
+      htmlContent = htmlContent.replace(/<\/head>/i, '  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">\n</head>');
+    }
+
+    // Strip inline javascript and local script.js, but keep external scripts like Tailwind
+    htmlContent = htmlContent.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/gi, (match) => {
+      if (match.includes("cdn.tailwindcss.com")) return match;
+      return '';
+    });
+
+    uiCode["index.html"] = htmlContent;
+  }
+  
+  // Clean jsCode from markdown and stray script tags
+  if (jsCode) {
+    jsCode = jsCode.replace(/```(javascript|js)?/gi, "").replace(/```/g, "");
+    jsCode = jsCode.replace(/<script[^>]*>/gi, "").replace(/<\/script>/gi, "").trim();
   }
 
   const result = {

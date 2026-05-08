@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLang } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
 import {
   Sparkles,
   ScanEye,
@@ -20,15 +22,19 @@ import {
   Receipt,
   Lock,
   BadgeCheck,
+  Timer,
+  Crown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** Aligns with Builder.tsx SITE_TYPES + surcharges for marketing copy */
 const SITE_TYPE_ROWS = [
-  { pts: 120, th: 'แลนดิ้งเพจ', en: 'Landing page' },
-  { pts: 150, th: 'เว็บธุรกิจ', en: 'Business site' },
-  { pts: 200, th: 'SaaS App', en: 'SaaS app' },
-  { pts: 300, th: 'อีคอมเมิร์ซ', en: 'E‑commerce' },
+  { pts: 150, th: 'ทั่วไป / Coming Soon', en: 'Standard / Coming Soon' },
+  { pts: 200, th: 'เก็บข้อมูลลูกค้า', en: 'Lead Generation' },
+  { pts: 250, th: 'โปรโมทอีเว้นท์ / ร้านอาหาร', en: 'Event / Restaurant' },
+  { pts: 300, th: 'Personal Brand', en: 'Personal Brand' },
+  { pts: 350, th: 'แสดงผลงาน (Portfolio)', en: 'Portfolio Showcase' },
+  { pts: 400, th: 'หน้าขายสินค้า/บริการ', en: 'Product Sales' },
+  { pts: 500, th: 'เปิดตัวแอป/ซอฟต์แวร์', en: 'App Launch' },
 ] as const;
 
 const TOPUP_SUMMARY = [
@@ -140,8 +146,51 @@ function GuestLanding() {
 
 function LoggedInDashboard() {
   const { t, lang } = useLang();
-  const { profile, loading } = useAuth();
+  const { profile, user, loading } = useAuth();
   const name = profile?.display_name?.trim() || profile?.email?.split('@')[0] || (lang === 'th' ? 'สมาชิก' : 'Member');
+
+  const [welcomeEligible, setWelcomeEligible] = useState<boolean>(false);
+  const [welcomeTimeLeft, setWelcomeTimeLeft] = useState<number>(0);
+
+  // Check if eligible for welcome package
+  useEffect(() => {
+    const checkWelcome = async () => {
+      if (!user) return;
+      try {
+        const { data, error } = await supabase.functions.invoke('check-welcome');
+        if (!error && data?.isEligible) {
+          setWelcomeEligible(true);
+        }
+      } catch (err) {
+        console.error("Failed to check welcome package eligibility", err);
+      }
+    };
+    checkWelcome();
+  }, [user]);
+
+  // Calculate remaining time for welcome package
+  useEffect(() => {
+    if (!user || !welcomeEligible) return;
+    const createdAt = new Date(user.created_at).getTime();
+    const endsAt = createdAt + 24 * 60 * 60 * 1000;
+    
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.floor((endsAt - Date.now()) / 1000));
+      setWelcomeTimeLeft(remaining);
+      if (remaining === 0) setWelcomeEligible(false);
+    };
+    
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [user, welcomeEligible]);
+
+  const formatWelcomeCountdown = (seconds: number) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
 
   return (
     <>
@@ -158,6 +207,42 @@ function LoggedInDashboard() {
           <p className="text-center text-sm text-muted-foreground/90 max-w-2xl mx-auto mb-8 leading-relaxed">
             {t('home_logged_sub2')}
           </p>
+
+          {/* Welcome Package Prominent Banner */}
+          {welcomeEligible && welcomeTimeLeft > 0 && (
+            <div className="relative mb-10 group animate-fade-in slide-in-from-bottom-4">
+              <div className="absolute -inset-1 bg-gradient-to-r from-success/40 via-primary/30 to-success/40 rounded-3xl blur-xl opacity-60 animate-pulse-glow" />
+              <div className="relative glass-strong rounded-3xl p-6 md:p-8 border-2 border-success/50 flex flex-col md:flex-row items-center gap-6 justify-between overflow-hidden">
+                {/* Background flare */}
+                <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-success/20 rounded-full blur-3xl pointer-events-none" />
+                
+                <div className="flex-1 text-center md:text-left z-10">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider px-3 py-1 mb-2 rounded-full bg-destructive/10 text-destructive border border-destructive/30 animate-pulse">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {lang === 'th' ? '🔥 ด่วนพิเศษสำหรับลูกค้าใหม่!' : '🔥 Urgent Special for New Users!'}
+                  </div>
+                  <h3 className="font-display text-2xl md:text-4xl font-extrabold text-foreground mb-2 mt-1">
+                    {lang === 'th' ? 'แพ็กเกจต้อนรับ 150 บาท' : '150 THB Welcome Package'}
+                  </h3>
+                  <p className="text-muted-foreground mb-4 md:mb-0 text-sm md:text-base leading-relaxed max-w-xl">
+                    {lang === 'th' ? 'รับจุกๆ 500 แต้ม + ตั๋วทอง 1 ใบ + ตั๋วแพลทินัม 1 ใบ (คุ้มกว่านี้ไม่มีอีกแล้ว จำกัด 1 สิทธิ์ต่อคนเท่านั้น)' : 'Get 500 pts + 1 Gold + 1 Platinum (Best value guaranteed, limit 1 per account).'}
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-center gap-3 shrink-0 z-10 w-full md:w-auto">
+                  <div className="inline-flex items-center gap-2 text-xl font-mono font-bold tracking-widest px-5 py-2.5 rounded-xl bg-black/40 text-success border border-success/30 shadow-inner">
+                    <Timer className="h-5 w-5 animate-pulse" />
+                    {formatWelcomeCountdown(welcomeTimeLeft)}
+                  </div>
+                  <Button asChild size="lg" className="w-full bg-gradient-to-r from-success to-emerald-500 hover:from-success/90 hover:to-emerald-500/90 text-white border-0 shadow-[0_0_20px_rgba(34,197,94,0.4)] hover:shadow-[0_0_30px_rgba(34,197,94,0.6)] transition-all scale-100 hover:scale-105 h-12 text-base font-semibold">
+                    <Link to="/topup?pkg=p150">
+                      {lang === 'th' ? 'รับสิทธิ์ตอนนี้เลย!' : 'Claim Offer Now!'}
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="glass-strong rounded-2xl p-5 md:p-6 mb-8 border border-white/10">
             {loading && !profile ? (

@@ -18,8 +18,8 @@ const RECEIVER_KEYWORDS = ["กิตติภัทร์", "เพ็งน้
 const PROMPTPAY_LAST4 = "7030"; // last 4 digits of 0640297030
 
 const PACKAGES: Record<string, { amount: number; points: number; gold: number; platinum: number }> = {
-  p1: { amount: 1, points: 99, gold: 0, platinum: 0 },
   p149: { amount: 149, points: 200, gold: 0, platinum: 0 },
+  p150: { amount: 150, points: 500, gold: 1, platinum: 1 },
   p399: { amount: 399, points: 700, gold: 1, platinum: 0 },
   p990: { amount: 990, points: 2500, gold: 0, platinum: 3 },
 };
@@ -224,6 +224,14 @@ Deno.serve(async (req) => {
         slip_hash: hash,
       }).select("id").single();
       topupId = tu?.id ?? null;
+    }
+
+    if (packageId === "p150" && topupId) {
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+      await admin.from("welcome_package_claims").insert({
+        user_id: user.id,
+        ip_address: ip
+      });
     }
 
     // Persist hash
